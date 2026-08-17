@@ -15,6 +15,7 @@ public final class AimBot extends OpMode {
     Telemetry telemetry;
     Movement movement;
     Limelight3A limelight;
+    Regulator pidController;
 
     @Override
     public void init() {
@@ -27,10 +28,12 @@ public final class AimBot extends OpMode {
         telemetry = FtcDashboard.getInstance().getTelemetry();
         limelight = hardwareMap.get(Limelight3A.class, "LimeLight3A");
         limelight.pipelineSwitch(0);
+        pidController = new Regulator();
     }
 
     @Override
     public void loop() {
+        pidController.coefficients.pid(RobotConfig.rotP, RobotConfig.rotI, RobotConfig.rotD);
         // Считываем значения стиков с геймпада
         // Левый стик: Y — вперёд/назад, X — вправо/влево
         // Правый стик: X — поворот (по часовой стрелке — положительное значение)
@@ -54,6 +57,7 @@ public final class AimBot extends OpMode {
             LLResult result = limelight.getLatestResult();
             if (result != null && result.isValid()) {
                 double tx = result.getTx();
+                rotation = pidController.calculate(-tx, 0);
                 // PID на rotation здесь
             }
         }
