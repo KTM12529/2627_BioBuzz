@@ -17,6 +17,9 @@ public final class Regulator {
 
     private double _integralLimit;
     private double _lowerOutputLimit, _higherOutputLimit;
+    public double lastDerivative, lastFilDerivative;
+
+    public LowPassFilter lpf = new LowPassFilter();
 
     /**
      * Public coefficients field.
@@ -98,7 +101,9 @@ public final class Regulator {
             integral = _integralLimit * Math.signum(integral);
         }
 
-        final double errorDerivative = (error - lastError) / dT;
+        lastDerivative = (error - lastError) / dT;
+        final double errorDerivative = lpf.update(lastDerivative);
+        lastFilDerivative = errorDerivative;
         final double targetDerivative = (target - lastTarget) / dT;
 
         lastTarget = target;
