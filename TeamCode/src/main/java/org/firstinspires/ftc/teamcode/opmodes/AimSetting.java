@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -7,10 +7,13 @@ import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Movement;
+import org.firstinspires.ftc.teamcode.Regulator;
+import org.firstinspires.ftc.teamcode.RobotConfig;
 
 import java.util.List;
 
@@ -33,10 +36,10 @@ public final class AimSetting extends OpMode {
     @Override
     public void init() {
         movement = new Movement(
-                hardwareMap.get(DcMotor.class, "motor_lf"),
-                hardwareMap.get(DcMotor.class, "motor_lr"),
-                hardwareMap.get(DcMotor.class, "motor_rf"),
-                hardwareMap.get(DcMotor.class, "motor_rr"));
+                hardwareMap.get(DcMotorEx.class, "motor_lf"),
+                hardwareMap.get(DcMotorEx.class, "motor_lr"),
+                hardwareMap.get(DcMotorEx.class, "motor_rf"),
+                hardwareMap.get(DcMotorEx.class, "motor_rr"));
         telemetry = FtcDashboard.getInstance().getTelemetry();
         limelight = hardwareMap.get(Limelight3A.class, "LimeLight3A");
         limelight.pipelineSwitch(0);
@@ -49,10 +52,10 @@ public final class AimSetting extends OpMode {
     public void loop() {
         forwardRegulator.coefficients.pid(RobotConfig.forwardP, RobotConfig.forwardI, RobotConfig.forwardD);
         strafeRegulator.coefficients.pid(RobotConfig.strafeP, RobotConfig.strafeI, RobotConfig.strafeD);
-        rotRegulator.coefficients.pid(RobotConfig.rotP, RobotConfig.rotI, RobotConfig.rotD);
+        rotRegulator.coefficients.pid(RobotConfig.aprilTagRotP, RobotConfig.aprilTagRotI, RobotConfig.aprilTagRotD);
         forwardRegulator.lpf.alpha = RobotConfig.forwardA;
         strafeRegulator.lpf.alpha = RobotConfig.strafeA;
-        rotRegulator.lpf.alpha = RobotConfig.rotA;
+        rotRegulator.lpf.alpha = RobotConfig.aprilTagRotA;
         // Считываем значения стиков с геймпада
         // Левый стик: Y — вперёд/назад, X — вправо/влево
         // Правый стик: X — поворот (по часовой стрелке — положительное значение)

@@ -1,11 +1,12 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Movement;
 
 @TeleOp(name = "TeleOp", group = "Test")
 public final class AlyaOp extends OpMode {
@@ -16,10 +17,10 @@ public final class AlyaOp extends OpMode {
     public void init() {
 
         movement = new Movement(
-                hardwareMap.get(DcMotor.class, "motor_lf"),
-                hardwareMap.get(DcMotor.class, "motor_lr"),
-                hardwareMap.get(DcMotor.class, "motor_rf"),
-                hardwareMap.get(DcMotor.class, "motor_rr"));
+                hardwareMap.get(DcMotorEx.class, "motor_lf"),
+                hardwareMap.get(DcMotorEx.class, "motor_lr"),
+                hardwareMap.get(DcMotorEx.class, "motor_rf"),
+                hardwareMap.get(DcMotorEx.class, "motor_rr"));
         telemetry = FtcDashboard.getInstance().getTelemetry();
     }
 

@@ -1,7 +1,8 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 /**
  * Класс для управления Mecanum-базой робота.
@@ -9,11 +10,21 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  * Моторы должны быть инициализированы и переданы в конструктор.
  * Имена моторов: motor_lf, motor_lr, motor_rf, motor_rr.
  */
+@Config
 public final class Movement {
-    private final DcMotor motorLF;
-    private final DcMotor motorLR;
-    private final DcMotor motorRF;
-    private final DcMotor motorRR;
+    private final DcMotorEx motorLF;
+    private final DcMotorEx motorLR;
+    private final DcMotorEx motorRF;
+    private final DcMotorEx motorRR;
+    GoBildaPinpointDriver pinpoint;
+
+    public static double fwdS = 0.2;
+    public static double sideS = 0.2;
+    public static double fwdV = 0.2;
+    public static double sideV = 0.2;
+    public static double fwdP = 0.2;
+    public static double sideP = 0.2;
+
 
     /**
      * Конструктор.
@@ -22,12 +33,12 @@ public final class Movement {
      * @param motorRF правый передний мотор
      * @param motorRR правый задний мотор
      */
-    public Movement(DcMotor motorLF, DcMotor motorLR, DcMotor motorRF, DcMotor motorRR) {
+    public Movement(DcMotorEx motorLF, DcMotorEx motorLR, DcMotorEx motorRF, DcMotorEx motorRR) {
         // При необходимости задаём направления вращения моторов.
-        motorLF.setDirection(DcMotorSimple.Direction.FORWARD);
-        motorLR.setDirection(DcMotorSimple.Direction.FORWARD);
-        motorRF.setDirection(DcMotorSimple.Direction.REVERSE);
-        motorRR.setDirection(DcMotorSimple.Direction.REVERSE);
+        motorLF.setDirection(DcMotorEx.Direction.FORWARD);
+        motorLR.setDirection(DcMotorEx.Direction.FORWARD);
+        motorRF.setDirection(DcMotorEx.Direction.REVERSE);
+        motorRR.setDirection(DcMotorEx.Direction.REVERSE);
 
         this.motorLF = motorLF;
         this.motorLR = motorLR;
@@ -36,8 +47,12 @@ public final class Movement {
         // При необходимости можно задать направления моторов здесь,
         // но обычно это делается в конфигурации робота.
         // Например, если левая сторона инвертирована:
-        // motorLF.setDirection(DcMotor.Direction.REVERSE);
-        // motorLR.setDirection(DcMotor.Direction.REVERSE);
+        // motorLF.setDirection(DcMotorEx.Direction.REVERSE);
+        // motorLR.setDirection(DcMotorEx.Direction.REVERSE);
+    }
+
+    public double avgV() {
+        return (Math.abs(motorLF.getVelocity()) + Math.abs(motorLR.getVelocity()) + Math.abs(motorRF.getVelocity()) + Math.abs(motorRR.getVelocity())) / 4.0;
     }
 
     /**
@@ -69,6 +84,10 @@ public final class Movement {
         motorLR.setPower(lr);
         motorRF.setPower(rf);
         motorRR.setPower(rr);
+    }
+
+    public void driveVel(double forward, double right, double rotation) {
+        drive(forward, right, rotation);  // TODO
     }
 
     /**
