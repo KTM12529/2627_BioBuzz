@@ -114,7 +114,7 @@ public final class AprilTagAimBot extends OpMode {
         }
 
     // Передаём скорости в движок Mecanum
-        movement.drive(forward, right, rotation);
+        movement.driveVel(forward, right, rotation);
 
     // Выводим телеметрию
         telemetry.addData("Forward", forward);

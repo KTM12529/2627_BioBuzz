@@ -50,8 +50,6 @@ public class AutoTrial extends OpMode {
 
         telemetry = FtcDashboard.getInstance().getTelemetry();
 
-        movement.telemetry = telemetry;
-
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpoint.setOffsets(0, 0, DistanceUnit.MM);
         pinpoint.setEncoderResolution(18.6256756258 * 4, DistanceUnit.MM);

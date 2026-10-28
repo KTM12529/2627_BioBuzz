@@ -92,7 +92,7 @@ public final class PAB2 extends OpMode {
             forward = rf[1];
         }
 
-        movement.drive(forward, right, rotation);
+        movement.driveVel(forward, right, rotation);
 
         telemetry.addData("Forward", forward);
         telemetry.addData("Right", right);
