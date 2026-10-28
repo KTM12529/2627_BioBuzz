@@ -20,6 +20,8 @@ public class RobotConfig {
 
     public static double targetTagHeightPx = 100;
 
+    public static double expo = 2.0;
+
     public static final double POWER_DEADZONE = 0.05;
     public static final double K_MAX_SPEED = 0.8;
 
