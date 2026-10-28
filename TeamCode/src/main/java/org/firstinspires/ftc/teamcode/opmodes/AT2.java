@@ -24,6 +24,10 @@ public class AT2 extends OpMode {
     public static double DEADZONE = 0.05;
     public static double spd      = 0.7;
 
+    /** Угол, под которым "смотрит" оператор в field-фрейме (рад, CCW).
+     *  0 = как начальная ориентация робота. */
+    public static double driverDir = 0.0;
+
     public static boolean ALTERNATE       = false;
     public static double  SWAP_PERIOD_SEC = 4.0;
 
@@ -66,15 +70,16 @@ public class AT2 extends OpMode {
     @Override
     public void loop() {
         pinpoint.update();
+        Pose2D pose = pinpoint.getPosition();
 
         long nowNs = System.nanoTime();
         double dt = prevNs == 0 ? 0 : (nowNs - prevNs) / 1e9;
         prevNs = nowNs;
 
-        double fwd = stick(-gamepad1.left_stick_y) * spd;
-        double rgt = stick( gamepad1.left_stick_x) * spd;
-        double rot = stick( gamepad1.right_stick_x) * spd;
-        boolean rawManual = fwd != 0 || rgt != 0 || rot != 0;
+        double rawFwd = stick(-gamepad1.left_stick_y) * spd;
+        double rawRgt = stick( gamepad1.left_stick_x) * spd;
+        double rot    = stick( gamepad1.right_stick_x) * spd;
+        boolean rawManual = rawFwd != 0 || rawRgt != 0 || rot != 0;
 
         if (eX.pop(gamepad1.x) && slots[0] == null) slots[0] = snapshot();
         if (eDU.pop(gamepad1.dpad_up))              slots[0] = snapshot();
@@ -86,23 +91,29 @@ public class AT2 extends OpMode {
         boolean has0 = slots[0] != null, has1 = slots[1] != null;
         int altIdx = (int)(getRuntime() / SWAP_PERIOD_SEC) & 1;
 
-        // MANUAL — fallback: либо стики, либо ramp-down, либо простой. Всё это один режим.
         Mode m = rawManual                                     ? Mode.MANUAL
                 : gamepad1.x && has0                            ? Mode.HOLD_X
                   : gamepad1.b && has1                            ? Mode.HOLD_O
                     : ALTERNATE && has0 && has1 && !rampingActive() ? Mode.ALT
                       :                                                 Mode.MANUAL;
 
+        // === FIELD-CENTRIC ===
+        // Стик оператора живёт в кадре, повёрнутом на driverDir.
+        // Чтобы перевести его в robot-фрейм, крутим на (driverDir - robotDir).
+        double robotDir = pose.getHeading(AngleUnit.RADIANS);
+        double[] moved  = rotateVector(rawRgt, rawFwd, driverDir - robotDir);
+        double rgt = moved[0];
+        double fwd = moved[1];
+
         double[] tgt = targetFor(m, altIdx);
         if (tgt == null) {
-            applyRamp(fwd, rgt, rot, dt);         // цель = 0, если стики отпущены
+            applyRamp(fwd, rgt, rot, dt);          // цель = 0, если стики отпущены
             movement.driveVel(prevVel[0], prevVel[1], prevVel[2]);
         } else {
             resetRamp();
             movement.goToPoint(tgt[0], tgt[1], tgt[2]);
         }
 
-        Pose2D pose = pinpoint.getPosition();
         updateTelemetry(pose, m, altIdx, rawManual);
         draw(pose);
     }
@@ -138,6 +149,7 @@ public class AT2 extends OpMode {
                       :                    "idle";
 
         telemetry.addData("mode", name);
+        telemetry.addData("driverDir", "%.1f°", Math.toDegrees(driverDir));
         telemetry.addData("X slot", fmtSlot(slots[0]));
         telemetry.addData("O slot", fmtSlot(slots[1]));
         telemetry.addData("pos (m)", "%6.2f, %6.2f, %5.1f°",

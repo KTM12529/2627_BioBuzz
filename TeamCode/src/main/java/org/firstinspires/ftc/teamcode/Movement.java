@@ -130,7 +130,11 @@ public final class Movement {
         double rr = forward + right + rotation;
         double max = Math.max(1.0, Math.max(Math.max(Math.abs(lf), Math.abs(lr)),
                 Math.max(Math.abs(rf), Math.abs(rr))));
-        if (max > 1.0) { lf /= max; lr /= max; rf /= max; rr /= max; }
+//        if (max > 1.0) { lf /= max; lr /= max; rf /= max; rr /= max; }
+        lf = clamp(lf, -1.0, 1.0);
+        lr = clamp(lr, -1.0, 1.0);
+        rf = clamp(rf, -1.0, 1.0);
+        rr = clamp(rr, -1.0, 1.0);
         mLF.setPower(lf); mLR.setPower(lr); mRF.setPower(rf); mRR.setPower(rr);
     }
 
