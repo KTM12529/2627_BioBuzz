@@ -33,6 +33,11 @@ public class AT2 extends OpMode {
     public static boolean ALTERNATE       = false;
     public static double  SWAP_PERIOD_SEC = 4.0;
 
+    // --- Ramping (настраиваемо) ---
+    public static boolean RAMP_ENABLE     = true;
+    public static double  RAMP_TRANS_TIME = 0.15;  // s: 0 → 1.0 (полной скорости)
+    public static double  RAMP_ROT_TIME   = 0.15;  // s: 0 → 1.0 (полной угловой)
+
     private GoBildaPinpointDriver pinpoint;
     private Movement movement;
 
@@ -41,6 +46,10 @@ public class AT2 extends OpMode {
 
     private int    altIndex = 0;
     private double altT     = 0;
+
+    // ramp-состояние
+    private double prevFwd = 0, prevRgt = 0, prevRot = 0;
+    private long   prevNs  = 0;
 
     // edge-детекторы
     private final Edge eX = new Edge(), eB = new Edge(), eA = new Edge(),
@@ -70,55 +79,76 @@ public class AT2 extends OpMode {
     public void loop() {
         pinpoint.update();
 
+        // dt для ramp
+        long nowNs = System.nanoTime();
+        double dt  = prevNs == 0 ? 0.0 : (nowNs - prevNs) / 1e9;
+        prevNs = nowNs;
+
         // ---- 1. Ввод стиков ----
         double fwd = stick(-gamepad1.left_stick_y) * spd;
         double rgt = stick( gamepad1.left_stick_x) * spd;
         double rot = stick( gamepad1.right_stick_x) * spd;
-        boolean manual = fwd != 0 || rgt != 0 || rot != 0;
+        boolean rawManual = fwd != 0 || rgt != 0 || rot != 0;
 
         // ---- 2. Сохранение/сброс точек ----
-        // Первое нажатие X/B при пустом слоте = сохранение текущей позы.
         if (eX.pop(gamepad1.x) && slots[0] == null) slots[0] = snapshot();
         if (eB.pop(gamepad1.b) && slots[1] == null) slots[1] = snapshot();
-        // Dpad-up/down — перезапись явно.
         if (eDU.pop(gamepad1.dpad_up))   slots[0] = snapshot();
         if (eDD.pop(gamepad1.dpad_down)) slots[1] = snapshot();
-        // A / Y — сброс слота.
         if (eA.pop(gamepad1.a)) slots[0] = null;
         if (eY.pop(gamepad1.y)) slots[1] = null;
 
         // ---- 3. Выбор режима (одна ветка) ----
         boolean holdX = gamepad1.x && slots[0] != null;
         boolean holdO = gamepad1.b && slots[1] != null;
-        boolean altOn = ALTERNATE && slots[0] != null && slots[1] != null
-                && !manual && !holdX && !holdO;
 
-        if (manual) {
-            movement.driveVel(fwd, rgt, rot);
+        // после отпускания стика продолжаем тормозить — но только если не просят ехать в точку
+        boolean rampingOut = rampingActive() && !holdX && !holdO;
+
+        boolean altOn = ALTERNATE && slots[0] != null && slots[1] != null
+                && !rawManual && !rampingOut && !holdX && !holdO;
+
+        if (!altOn) altT = getRuntime();   // свежий таймер к моменту входа в alternate
+
+        if (rawManual || rampingOut) {
+            applyRamp(rawManual ? fwd : 0,
+                    rawManual ? rgt : 0,
+                    rawManual ? rot : 0, dt);
+            movement.driveVel(prevFwd, prevRgt, prevRot);
         } else if (holdX) {
+            resetRamp();
             movement.goToPoint(slots[0][0], slots[0][1], slots[0][2]);
         } else if (holdO) {
+            resetRamp();
             movement.goToPoint(slots[1][0], slots[1][1], slots[1][2]);
         } else if (altOn) {
             if (getRuntime() - altT >= SWAP_PERIOD_SEC) {
                 altT = getRuntime();
                 altIndex ^= 1;
             }
+            resetRamp();
             double[] t = slots[altIndex];
             movement.goToPoint(t[0], t[1], t[2]);
         } else {
+            resetRamp();
             movement.driveVel(0, 0, 0);
-            altT = getRuntime();   // свежий таймер к моменту входа в alternate
         }
 
         // ---- 4. Телеметрия + field overlay ----
+        String mode = rawManual  ? "manual"
+                : rampingOut     ? "ramp↓"
+                  : holdX          ? "→ X"
+                    : holdO          ? "→ O"
+                      : altOn          ? ("ALT ↔ " + (altIndex == 0 ? "X" : "O"))
+                        : "idle";
+
         Pose2D pose = pinpoint.getPosition();
-        updateTelemetry(pose, manual, holdX, holdO, altOn);
+        updateTelemetry(pose, mode, holdX, holdO, altOn);
         draw(pose);
     }
 
     @Override
-    public void stop() { movement.stop(); }
+    public void stop() { movement.stop(); resetRamp(); }
 
     // =====================================================================
     private double[] snapshot() {
@@ -130,14 +160,8 @@ public class AT2 extends OpMode {
         };
     }
 
-    private void updateTelemetry(Pose2D pose,
-                                 boolean manual, boolean holdX, boolean holdO, boolean altOn) {
-        String mode = manual ? "manual"
-                : holdX  ? "→ X"
-                  : holdO  ? "→ O"
-                    : altOn  ? ("ALT ↔ " + (altIndex == 0 ? "X" : "O"))
-                      : "idle";
-
+    private void updateTelemetry(Pose2D pose, String mode,
+                                 boolean holdX, boolean holdO, boolean altOn) {
         telemetry.addData("mode", mode);
         telemetry.addData("X slot", fmtSlot(slots[0]));
         telemetry.addData("O slot", fmtSlot(slots[1]));
@@ -145,6 +169,10 @@ public class AT2 extends OpMode {
                 pose.getX(DistanceUnit.METER),
                 pose.getY(DistanceUnit.METER),
                 pose.getHeading(AngleUnit.DEGREES));
+
+        if (RAMP_ENABLE) {
+            telemetry.addData("ramp", "%.2f / %.2f / %.2f", prevFwd, prevRgt, prevRot);
+        }
 
         double[] tgt = holdX ? slots[0]
                 : holdO ? slots[1]
@@ -189,10 +217,44 @@ public class AT2 extends OpMode {
     private static void drawCircle(Canvas c, double[] t, String color) {
         c.setStroke(color);
         c.setFill(color);
-        // метры → дюймы для fieldOverlay
         double xi = t[0] * 100.0 / CM_PER_INCH;
         double yi = t[1] * 100.0 / CM_PER_INCH;
         c.fillCircle(xi, yi, 2.0);
+    }
+
+    // =====================================================================
+    // Ramping helpers
+    // =====================================================================
+    private boolean rampingActive() {
+        return RAMP_ENABLE && (Math.abs(prevFwd) > 1e-3
+                || Math.abs(prevRgt) > 1e-3
+                || Math.abs(prevRot) > 1e-3);
+    }
+
+    private void resetRamp() {
+        prevFwd = prevRgt = prevRot = 0;
+    }
+
+    private void applyRamp(double fwd, double rgt, double rot, double dt) {
+        if (!RAMP_ENABLE) {
+            prevFwd = fwd; prevRgt = rgt; prevRot = rot;
+            return;
+        }
+        if (dt <= 0) return;   // первый кадр — стартуем ramp со следующей итерации
+
+        double maxT = RAMP_TRANS_TIME <= 1e-6 ? Double.MAX_VALUE : dt / RAMP_TRANS_TIME;
+        double maxR = RAMP_ROT_TIME   <= 1e-6 ? Double.MAX_VALUE : dt / RAMP_ROT_TIME;
+
+        prevFwd = approach(prevFwd, fwd, maxT);
+        prevRgt = approach(prevRgt, rgt, maxT);
+        prevRot = approach(prevRot, rot, maxR);
+    }
+
+    private static double approach(double cur, double tgt, double maxDelta) {
+        double d = tgt - cur;
+        if (d >  maxDelta) d =  maxDelta;
+        if (d < -maxDelta) d = -maxDelta;
+        return cur + d;
     }
 
     // =====================================================================
