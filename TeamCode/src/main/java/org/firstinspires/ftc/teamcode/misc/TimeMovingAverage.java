@@ -1,9 +1,8 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.misc;
 
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import java.util.ArrayDeque;
-import java.util.Iterator;
 
 public class TimeMovingAverage {
     private static class Sample {

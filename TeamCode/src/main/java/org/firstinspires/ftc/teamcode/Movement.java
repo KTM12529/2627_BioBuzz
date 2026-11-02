@@ -1,10 +1,13 @@
 package org.firstinspires.ftc.teamcode;
 
-import static org.firstinspires.ftc.teamcode.Util.rotateVector;
+import static org.firstinspires.ftc.teamcode.RobotConfig.PINPOINT_RESOLUTION;
+import static org.firstinspires.ftc.teamcode.misc.Util.normalizeAngle;
+import static org.firstinspires.ftc.teamcode.misc.Util.rotateVector;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -31,27 +34,39 @@ public final class Movement {
     public static double yawP   = 4.0;                 // рад/с на радиан ошибки
     public static double posTol = 0.02;                // м
     public static double yawTol = Math.toRadians(2.0);
+    public static boolean normalizeWheels = true;
 
-    public Movement(DcMotorEx lf, DcMotorEx lr, DcMotorEx rf, DcMotorEx rr) {
-        this.mLF = lf; this.mLR = lr; this.mRF = rf; this.mRR = rr;
-        lf.setDirection(DcMotorEx.Direction.FORWARD);
-        lr.setDirection(DcMotorEx.Direction.FORWARD);
-        rf.setDirection(DcMotorEx.Direction.REVERSE);
-        rr.setDirection(DcMotorEx.Direction.REVERSE);
-        for (DcMotorEx m : new DcMotorEx[]{lf, lr, rf, rr}) {
+    public Movement(HardwareMap hardwareMap) {
+        mLF = hardwareMap.get(DcMotorEx.class, "motor_lf");
+        mLR = hardwareMap.get(DcMotorEx.class, "motor_lr");
+        mRF = hardwareMap.get(DcMotorEx.class, "motor_rf");
+        mRR = hardwareMap.get(DcMotorEx.class, "motor_rr");
+        mLF.setDirection(DcMotorEx.Direction.FORWARD);
+        mLR.setDirection(DcMotorEx.Direction.FORWARD);
+        mRF.setDirection(DcMotorEx.Direction.REVERSE);
+        mRR.setDirection(DcMotorEx.Direction.REVERSE);
+        for (DcMotorEx m : new DcMotorEx[]{mLF, mLR, mRF, mRR}) {
             m.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
             m.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
         }
     }
 
-    public void setPinpoint(GoBildaPinpointDriver p) { this.pinpoint = p; }
+    public void setPinpoint(GoBildaPinpointDriver pinpoint) {
+        this.pinpoint = pinpoint;
+        pinpoint.setOffsets(0, 0, DistanceUnit.MM);
+        pinpoint.setEncoderResolution(PINPOINT_RESOLUTION, DistanceUnit.MM);
+        pinpoint.setEncoderDirections(
+                GoBildaPinpointDriver.EncoderDirection.REVERSED,
+                GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        pinpoint.resetPosAndIMU();
+    }
     public Pose2D getPose() { requirePinpoint(); return pinpoint.getPosition(); }
 
     // =====================================================================
     // Ручное управление: forward/right/rotation в [-1..1].
     // rotation > 0 → робот по часовой.
     // =====================================================================
-    public void driveVel(double forward, double right, double rotation) {
+    public void driveVel(double forward, double right, double rotation, boolean normalize) {
         requirePinpoint();
         double[] loc = rotateVector(
                 pinpoint.getVelX(DistanceUnit.METER),
@@ -65,7 +80,11 @@ public final class Movement {
         double corrS = sideP * (right    * MAX_SIDE_VEL - curSide) + sideV * right    + ff(right,    sideS);
         double corrR = rotP  * (rotation * MAX_ROT_VEL  - curRot)  + rotV  * rotation + ff(rotation, rotS);
 
-        driveRaw(corrF, corrS, corrR);
+        driveRaw(corrF, corrS, corrR, normalize);
+    }
+
+    public void driveVel(double forward, double right, double rotation) {
+        driveVel(forward, right, rotation, normalizeWheels);
     }
 
     // =====================================================================
@@ -97,10 +116,12 @@ public final class Movement {
         driveVel(
                 clamp(vFwd  / MAX_FWD_VEL,  -1, 1),
                 clamp(vSide / MAX_SIDE_VEL, -1, 1),
-                clamp(vRot  / MAX_ROT_VEL,  -1, 1));
+                clamp(vRot  / MAX_ROT_VEL,  -1, 1), false);
 
-        return Math.hypot(exW, eyW) < posTol && Math.abs(eYaw) < yawTol;
+        // единая точка проверки "приехали" — без дублирования гипотенузы
+        return atTarget(targetX, targetY, targetYawCCW);
     }
+
 
     public double distanceTo(double x, double y) {
         requirePinpoint();
@@ -110,12 +131,9 @@ public final class Movement {
     }
 
     public boolean atTarget(double x, double y, double yawCCW) {
-        requirePinpoint();
-        Pose2D p = pinpoint.getPosition();
-        double dyaw = normalizeAngle(yawCCW - p.getHeading(AngleUnit.RADIANS));
-        return Math.hypot(x - p.getX(DistanceUnit.METER),
-                y - p.getY(DistanceUnit.METER)) < posTol
-                && Math.abs(dyaw) < yawTol;
+        if (distanceTo(x, y) >= posTol) return false;
+        double dyaw = normalizeAngle(yawCCW - pinpoint.getPosition().getHeading(AngleUnit.RADIANS));
+        return Math.abs(dyaw) < yawTol;
     }
 
     public void stop() {
@@ -123,18 +141,26 @@ public final class Movement {
     }
 
     // =====================================================================
-    private void driveRaw(double forward, double right, double rotation) {
+    private void driveRaw(double forward, double right, double rotation, boolean normalize) {
         double lf = forward + right - rotation;
         double lr = forward - right - rotation;
         double rf = forward - right + rotation;
         double rr = forward + right + rotation;
-        double max = Math.max(1.0, Math.max(Math.max(Math.abs(lf), Math.abs(lr)),
-                Math.max(Math.abs(rf), Math.abs(rr))));
-//        if (max > 1.0) { lf /= max; lr /= max; rf /= max; rr /= max; }
-        lf = clamp(lf, -1.0, 1.0);
-        lr = clamp(lr, -1.0, 1.0);
-        rf = clamp(rf, -1.0, 1.0);
-        rr = clamp(rr, -1.0, 1.0);
+
+        if (normalize) {
+            double max = Math.max(
+                    Math.max(Math.abs(lf), Math.abs(lr)),
+                    Math.max(Math.abs(rf), Math.abs(rr)));
+            if (max > 1.0) {
+                lf /= max; lr /= max; rf /= max; rr /= max;
+            }
+        } else {
+            lf = clamp(lf, -1.0, 1.0);
+            lr = clamp(lr, -1.0, 1.0);
+            rf = clamp(rf, -1.0, 1.0);
+            rr = clamp(rr, -1.0, 1.0);
+        }
+
         mLF.setPower(lf); mLR.setPower(lr); mRF.setPower(rf); mRR.setPower(rr);
     }
 
@@ -146,11 +172,7 @@ public final class Movement {
     /** Сглаженный FF: без разрыва signum(), иначе goToPoint дёргается у цели. */
     private static double ff(double v, double s) { return s * Math.tanh(v / 0.05); }
 
-    private static double clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
-
-    private static double normalizeAngle(double a) {
-        while (a >  Math.PI) a -= 2 * Math.PI;
-        while (a < -Math.PI) a += 2 * Math.PI;
-        return a;
+    private static double clamp(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
     }
 }
