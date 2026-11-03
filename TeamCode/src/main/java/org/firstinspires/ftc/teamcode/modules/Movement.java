@@ -1,6 +1,6 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.modules;
 
-import static org.firstinspires.ftc.teamcode.RobotConfig.PINPOINT_RESOLUTION;
+import static org.firstinspires.ftc.teamcode.misc.RobotConfig.PINPOINT_RESOLUTION;
 import static org.firstinspires.ftc.teamcode.misc.Util.normalizeAngle;
 import static org.firstinspires.ftc.teamcode.misc.Util.rotateVector;
 

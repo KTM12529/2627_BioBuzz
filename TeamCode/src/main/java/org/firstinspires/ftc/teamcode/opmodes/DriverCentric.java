@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
-import static org.firstinspires.ftc.teamcode.RobotConfig.CM_PER_INCH;
-import static org.firstinspires.ftc.teamcode.RobotConfig.teleOpSpeed;
+import static org.firstinspires.ftc.teamcode.misc.RobotConfig.CM_PER_INCH;
+import static org.firstinspires.ftc.teamcode.misc.RobotConfig.teleOpSpeed;
 import static org.firstinspires.ftc.teamcode.misc.Util.rotateVector;
 import static org.firstinspires.ftc.teamcode.misc.Util.stick;
 
@@ -17,7 +17,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.teamcode.Movement;
+import org.firstinspires.ftc.teamcode.modules.Movement;
 import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
 
 

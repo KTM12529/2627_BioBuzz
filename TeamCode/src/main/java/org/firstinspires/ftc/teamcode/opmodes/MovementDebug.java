@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
-import static org.firstinspires.ftc.teamcode.RobotConfig.*;
+import static org.firstinspires.ftc.teamcode.misc.RobotConfig.*;
+import static org.firstinspires.ftc.teamcode.misc.Util.applyControlFrame;
 import static org.firstinspires.ftc.teamcode.misc.Util.rotateVector;
 import static org.firstinspires.ftc.teamcode.misc.Util.stick;
 
@@ -15,7 +16,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.teamcode.Movement;
+import org.firstinspires.ftc.teamcode.modules.Movement;
 import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
 
 /**
@@ -23,6 +24,8 @@ import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
  * Кнопки X/B запоминают точки, удержание X/B ведёт робота в соответствующие точки,
  * A/Y очищают точки.
  * При ALTERNATE = true (установить в FTC Dashboard), робот чередует эти точки с периодом SWAP_PERIOD_SEC.
+ *
+ * Тип управления (field-centric / robot-centric) задаётся флагом RobotConfig.fieldCentric.
  */
 @Config
 @TeleOp(name = "Movement debug", group = "Debug")
@@ -74,10 +77,10 @@ public class MovementDebug extends OpMode {
                 : alternate && has0 && has1    ? Mode.ALT
                 :                                Mode.MANUAL;
 
-        // FIELD-CENTRIC: стик в кадре оператора; для отправки в робот
-        // поворачиваем на (driverDir - robotDir).
+        // field-centric → поворот на (driverDir - robotDir);
+        // robot-centric → вектор без изменений.
         double robotDir = pose.getHeading(AngleUnit.RADIANS);
-        double[] moved  = rotateVector(rawRgt, rawFwd, driverDir - robotDir);
+        double[] moved  = applyControlFrame(rawRgt, rawFwd, driverDir - robotDir);
 
         double[] tgt = targetFor(m, altIdx);
         if (tgt == null) {
@@ -121,6 +124,7 @@ public class MovementDebug extends OpMode {
 
         double x = pose.getX(DistanceUnit.INCH), y = pose.getY(DistanceUnit.INCH);
         double half = 22.5 / CM_PER_INCH;
+        // Геометрический поворот углов квадрата — не зависит от режима управления.
         double[] r = rotateVector(half, half, pose.getHeading(AngleUnit.RADIANS));
 
         c.setStroke("#4488FF");

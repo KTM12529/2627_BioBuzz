@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.misc;
 
 import com.acmerobotics.dashboard.config.Config;
 
@@ -16,6 +16,11 @@ public class RobotConfig {
     /** Угол, под которым "смотрит" оператор в field-фрейме (рад, CCW).
      *  0 = как начальная ориентация робота. */
     public static double driverDir = 0.0;
+
+    /** Тип управления:
+     *  true  = field-centric (стик в кадре оператора, вектор поворачивается),
+     *  false = robot-centric (стик в кадре робота, без поворота). */
+    public static boolean fieldCentric = true;
 
     public static final double CM_PER_INCH = 2.54;
     public static final double PINPOINT_RESOLUTION = 18.6256756258 * 4;

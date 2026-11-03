@@ -1,20 +1,21 @@
 # KTM Codebase
 
-Код для робота на базе GoBilda Pinpoint + Limelight 3A. Включает field-centric телеоп, каскадное управление позицией и несколько отладочных утилит.
+Код для робота на базе GoBilda Pinpoint + Limelight 3A. Включает телеоп с переключением field/robot-centric, каскадное управление позицией и несколько отладочных утилит.
 
 ## Структура пакетов
 
 ```
 org.firstinspires.ftc.teamcode
-├── Movement.java            // низкоуровневое управление шасси (P/V/S + позиционный каскад)
-├── RobotConfig.java         // @Config-параметры (expo, deadzone, скорость, driverDir, ...)
 ├── misc/
+│   ├── RobotConfig.java         // @Config-параметры (expo, deadzone, скорость, driverDir, fieldCentric, ...)
 │   ├── LowPassFilter.java       // экспоненциальное сглаживание (EMA)
 │   ├── TimeMovingAverage.java   // скользящее среднее по временному окну
-│   ├── Util.java                // rotateVector / normalizeAngle / stick (deadzone + expo)
+│   ├── Util.java                // rotateVector / applyControlFrame / normalizeAngle / stick
 │   └── VelocityRamp.java        // сглаживание скоростей (fwd, rgt, rot) во времени
+├── modules/
+│   └── Movement.java            // низкоуровневое управление шасси (P/V/S + позиционный каскад)
 └── opmodes/
-    ├── FieldCentric.java        // основной field-centric TeleOp
+    ├── TeleOp.java              // основной телеоп (field-centric / robot-centric через флаг)
     ├── DriverCentric.java       // "driver-centric" телеоп (робот едет в сторону драйвера)
     ├── MovementDebug.java       // отладка движения: точки X/B, удержание, чередование
     └── AprilTag.java            // пример телеметрии с Limelight (AprilTag)
@@ -24,7 +25,7 @@ org.firstinspires.ftc.teamcode
 
 ## Основные компоненты
 
-### `Movement`
+### `Movement` (`modules`)
 
 Управление шасси на 4 моторах через `DcMotorEx` и одометрию GoBilda Pinpoint. Имеет два уровня управления.
 
@@ -76,7 +77,7 @@ movement.setPinpoint(pinpoint);   // настраивает offsets, разре�
 - `driveVel(...).rotation` — **по часовой** (исторически так сложилось).
 - Внутри `goToPoint` знак инвертируется.
 
-### `RobotConfig`
+### `RobotConfig` (`misc`)
 
 Общие параметры для всех OpMode, редактируются из Dashboard:
 
@@ -85,17 +86,23 @@ expo            = 2.0;     // степень экспоненты стика
 stickDeadzone   = 0.05;
 teleOpSpeed     = 0.7;     // масштаб скорости
 driverDir       = 0.0;     // "вперёд" оператора в field-фрейме (рад, CCW)
+fieldCentric    = true;    // true = field-centric, false = robot-centric
 CM_PER_INCH     = 2.54;
 PINPOINT_RESOLUTION = 18.6256756258 * 4;
 ```
 
-### `Util`
+Флаг `fieldCentric` используется всеми телеоп-опмодами (в `TeleOp` и `MovementDebug`) для переключения кадра управления на лету.
+
+### `Util` (`misc`)
 
 ```java
-Util.stick(v);                     // deadzone + expo, сохраняет знак
-Util.rotateVector(x, y, angle);    // поворот вектора, возвращает double[]{x', y'}
-Util.normalizeAngle(a);            // приводит угол к (-π, π]
+Util.stick(v);                         // deadzone + expo, сохраняет знак
+Util.rotateVector(x, y, angle);        // поворот вектора, возвращает double[]{x', y'}
+Util.applyControlFrame(x, y, angle);   // rotateVector при fieldCentric, иначе {x, y}
+Util.normalizeAngle(a);                // приводит угол к (-π, π]
 ```
+
+`applyControlFrame` — единая точка входа для телеопов: если `RobotConfig.fieldCentric == true`, вектор поворачивается на переданный угол; иначе возвращается как есть (robot-centric).
 
 ### `misc`
 
@@ -107,11 +114,14 @@ Util.normalizeAngle(a);            // приводит угол к (-π, π]
 
 ## OpMode'ы
 
-### `FieldCentric` (основной)
+### `TeleOp` (основной)
 
-- Левый стик — движение (field-centric, поворот на `driverDir - robotYaw`).
+- Левый стик — движение.
 - Правый стик — вращение.
 - Скорости проходят через `VelocityRamp`.
+- Кадр управления определяется флагом `RobotConfig.fieldCentric`:
+   - `true` → field-centric, стик поворачивается на `driverDir - robotYaw`;
+   - `false` → robot-centric, стик идёт в робот без поворота.
 - `driverDir = 0` → "вперёд" совпадает с начальной ориентацией робота.
 
 ```java
@@ -119,7 +129,9 @@ double rawFwd = stick(-gamepad1.left_stick_y) * teleOpSpeed;
 double rawRgt = stick( gamepad1.left_stick_x) * teleOpSpeed;
 double rot    = stick( gamepad1.right_stick_x) * teleOpSpeed;
 
-double[] moved = rotateVector(rawRgt, rawFwd, driverDir - robotDir);
+double robotDir = pose.getHeading(AngleUnit.RADIANS);
+double[] moved  = applyControlFrame(rawRgt, rawFwd, driverDir - robotDir);
+
 double[] v = ramp.update(moved[1], moved[0], rot);
 movement.driveVel(v[0], v[1], v[2]);
 ```
@@ -134,7 +146,7 @@ movement.driveVel(v[0], v[1], v[2]);
 
 ### `MovementDebug`
 
-Отладка движения:
+Отладка движения. Также учитывает `RobotConfig.fieldCentric` (стик проходит через `applyControlFrame`):
 
 - **X** — запомнить точку 0, **A** — очистить.
 - **B** — запомнить точку 1, **Y** — очистить.
@@ -165,9 +177,9 @@ limelight.stop();                // обязательно в stop()
 ## Быстрый старт
 
 1. Сконфигурируйте в `hardwareMap`:
-    - `motor_lf`, `motor_lr`, `motor_rf`, `motor_rr` — `DcMotorEx`
-    - `pinpoint` — `GoBildaPinpointDriver`
-    - (опционально) `LimeLight3A` — `Limelight3A`
+   - `motor_lf`, `motor_lr`, `motor_rf`, `motor_rr` — `DcMotorEx`
+   - `pinpoint` — `GoBildaPinpointDriver`
+   - (опционально) `LimeLight3A` — `Limelight3A`
 2. Проверьте направления моторов в `Movement`:
    ```java
    mLF.setDirection(Direction.FORWARD);
@@ -177,11 +189,11 @@ limelight.stop();                // обязательно в stop()
    ```
 3. Проверьте `PINPOINT_RESOLUTION` и направления энкодеров в `Movement.setPinpoint()`.
 4. В `init()` создайте `Movement` и вызовите `setPinpoint()`.
-5. Запустите `FieldCentric` — основной телеоп.
+5. Запустите `TeleOp` — основной телеоп. При необходимости переключите `RobotConfig.fieldCentric` в Dashboard.
 
 ## Настройка через FTC Dashboard
 
-Все `@Config`-классы (`RobotConfig`, `Movement`, `VelocityRamp`, `DriverCentric`, `MovementDebug`) доступны в Dashboard. Можно крутить коэффициенты P/V/S, `MAX_*_VEL`, `posP`/`yawP`, `posTol`/`yawTol`, `normalizeWheels`, `expo`, `teleOpSpeed`, `driverDir` и `ramp` — **без перепрошивки**, прямо во время матча/настройки.
+Все `@Config`-классы (`RobotConfig`, `Movement`, `VelocityRamp`, `DriverCentric`, `MovementDebug`) доступны в Dashboard. Можно крутить коэффициенты P/V/S, `MAX_*_VEL`, `posP`/`yawP`, `posTol`/`yawTol`, `normalizeWheels`, `expo`, `teleOpSpeed`, `driverDir`, `fieldCentric` и `ramp` — **без перепрошивки**, прямо во время матча/настройки.
 
 ## Соглашения и заметки
 
@@ -189,3 +201,5 @@ limelight.stop();                // обязательно в stop()
 - **Единицы `Movement`:** позиция в метрах, скорости в м/с и рад/с. `RobotConfig.CM_PER_INCH` — только для отрисовки.
 - **`ff(v, s)`** — сглаженный feedforward через `tanh`, чтобы не было разрыва у нуля (`goToPoint` не дёргается у цели).
 - **`VelocityRamp.enabled = false`** по умолчанию — включите в Dashboard, если нужны плавные разгоны.
+- **`RobotConfig.fieldCentric`** — единый переключатель кадра управления для всех телеопов. Меняется на лету из Dashboard.
+- 

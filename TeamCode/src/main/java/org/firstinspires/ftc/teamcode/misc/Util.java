@@ -1,12 +1,21 @@
 package org.firstinspires.ftc.teamcode.misc;
 
-import static org.firstinspires.ftc.teamcode.RobotConfig.expo;
-import static org.firstinspires.ftc.teamcode.RobotConfig.stickDeadzone;
+import static org.firstinspires.ftc.teamcode.misc.RobotConfig.expo;
+import static org.firstinspires.ftc.teamcode.misc.RobotConfig.fieldCentric;
+import static org.firstinspires.ftc.teamcode.misc.RobotConfig.stickDeadzone;
 
 public final class Util {
     public static double[] rotateVector(double x, double y, double angle) {
         return new double[] {x*Math.cos(angle) - y*Math.sin(angle),
                 x*Math.sin(angle) + y*Math.cos(angle)};
+    }
+
+    /**
+     * Возвращает вектор (x, y), повёрнутый на angle, если включён field-centric,
+     * иначе — без изменений (robot-centric).
+     */
+    public static double[] applyControlFrame(double x, double y, double angle) {
+        return fieldCentric ? rotateVector(x, y, angle) : new double[] {x, y};
     }
 
     public static double normalizeAngle(double a) {
