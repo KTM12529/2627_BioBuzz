@@ -30,6 +30,7 @@ import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
 @Config
 @TeleOp(name = "Movement debug", group = "Debug")
 public class MovementDebug extends OpMode {
+    // start pos: [-1507, 413, 180]
 
     public static boolean alternate = false;
     public static double swapPeriodSec = 4.0;
@@ -135,6 +136,11 @@ public class MovementDebug extends OpMode {
         if (slots[0] != null) drawCircle(c, slots[0], "#00FF00");
         if (slots[1] != null) drawCircle(c, slots[1], "#FF8800");
         FtcDashboard.getInstance().sendTelemetryPacket(packet);
+
+        FtcDashboard.getInstance().getTelemetry().addData("x", pose.getX(DistanceUnit.MM));
+        FtcDashboard.getInstance().getTelemetry().addData("y", pose.getY(DistanceUnit.MM));
+        FtcDashboard.getInstance().getTelemetry().addData("yaw", pose.getHeading(AngleUnit.DEGREES));
+        FtcDashboard.getInstance().getTelemetry().update();
     }
 
     private static void drawCircle(Canvas c, double[] t, String color) {

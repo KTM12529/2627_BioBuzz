@@ -25,6 +25,8 @@ public class RobotConfig {
     public static double intakeSpeed = 0.5;
     public static double sortingSpeed = 0.3;
 
+    public static double shooterSpeedReachDelaySec = 0.1;
+
     // ==================== Пушка ====================
 
     /** Целевая мощность пушки (доля от MAX_VELOCITY), 0..1.

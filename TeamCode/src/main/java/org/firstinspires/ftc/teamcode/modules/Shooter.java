@@ -31,6 +31,10 @@ public final class Shooter {
     private boolean running        = false;
     private double  targetVelocity = 0;
 
+    // --- Трекинг «сколько уже держим скорость в допуске» ---
+    private boolean speedReached    = false;
+    private long    speedReachedAtNs = 0L;
+
     public Shooter(HardwareMap hw) {
         left  = hw.get(DcMotorEx.class, "poshka");
         right = hw.get(DcMotorEx.class, "poshka2");
@@ -49,22 +53,29 @@ public final class Shooter {
 
     /** Запустить пушку на скорости из {@link RobotConfig#shooterPower}. */
     public void start() {
-        targetVelocity = RobotConfig.shooterPower * MAX_VELOCITY;
-        running = true;
+        targetVelocity  = RobotConfig.shooterPower * MAX_VELOCITY;
+        running         = true;
+        speedReached    = false;
+        speedReachedAtNs = 0L;
     }
 
     /** Остановить пушку. */
     public void stop() {
-        running = false;
-        targetVelocity = 0;
+        running          = false;
+        targetVelocity   = 0;
+        speedReached     = false;
+        speedReachedAtNs = 0L;
         applyPower(0);
     }
 
-    /** Достигла ли пушка скорости: отставание не больше {@link #velocityTol}.
+    /** Достигла ли пушка скорости: отставание не больше {@link #velocityTol},
+     *  и такое состояние удерживается не менее
+     *  {@link RobotConfig#shooterSpeedReachDelaySec} секунд.
      *  Если пушка остановлена — false. */
     public boolean reachedSpeed() {
-        if (!running) return false;
-        return (targetVelocity - getVelocity()) < velocityTol;
+        if (!running || !speedReached) return false;
+        double heldSec = (System.nanoTime() - speedReachedAtNs) / 1e9;
+        return heldSec >= RobotConfig.shooterSpeedReachDelaySec;
     }
 
     public double  getTargetVelocity() { return targetVelocity; }
@@ -79,6 +90,18 @@ public final class Shooter {
 
         double current = getVelocity();
         double lag     = targetVelocity - current;
+
+        // --- Трекинг «скорость достигнута» для reachedSpeed() ---
+        // lag < velocityTol  → попали в допуск (включая перелёт, когда lag < 0)
+        // lag >= velocityTol → выпали из допуска, таймер сбрасываем
+        if (lag < velocityTol) {
+            if (!speedReached) {
+                speedReached     = true;
+                speedReachedAtNs = System.nanoTime();
+            }
+        } else {
+            speedReached = false;
+        }
 
         // Сильно просели — игнорим регулятор, даём полный газ.
         if (lag > velocityTol) {
