@@ -4,38 +4,37 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import org.firstinspires.ftc.teamcode.misc.RobotConfig;
+
 /**
- * Контроллер фляйвила: два мотора в противоходе, один общий PID по скорости.
+ * Контроллер фляйвила: два мотора в противоходе, общий P-контур по скорости.
  *
- * Два режима:
- *   - {@link #setPower(double)} — ручное управление, PID выключен;
- *   - {@link #setTargetVelocity(double)} + {@link #update()} — замкнутый контур.
- *
- * Все гейны нормированы: цель/текущее в [0..1] от {@link #MAX_VELOCITY}.
+ * Управление только через {@link #start()} / {@link #stop()}.
+ * Если скорость отстаёт от целевой сильнее, чем на {@link #velocityTol},
+ * регулятор игнорируется и на моторы подаётся полный газ (1.0).
  */
 @Config
 public final class Shooter {
     private final DcMotorEx left, right;
 
-    // --- PID + FF (нормированные величины: v/MAX_VELOCITY) ---
+    // --- P-регулятор (нормированные величины: v/MAX_VELOCITY) ---
     public static double kP = 10.0;
-    public static double kD = 0;   // было 1/kd при kd=12
-    public static double kI = 0;  // было 1/kl при kl=150
 
-    public static double MAX_VELOCITY = 2440.0;   // ticks/s при полной мощности
-    public static double velocityTol  = 0.0;     // ticks/s
-    public static double integralMax  = 0.5;      // анти-windup
+    /** Скорость при полной мощности (ticks/s). */
+    public static double MAX_VELOCITY = 2440.0;
 
-    private double  targetVelocity  = 0;
-    private double  integral        = 0;
-    private double  lastErrorNorm   = 0;
-    private boolean integralEnabled = false;
+    /** Допустимое отставание скорости от целевой (ticks/s).
+     *  Если отставание больше — PID игнорируется, на моторы идёт 1.0.
+     *  Также используется в {@link #reachedSpeed()}. */
+    public static double velocityTol = 50.0;
+
+    private boolean running        = false;
+    private double  targetVelocity = 0;
 
     public Shooter(HardwareMap hw) {
         left  = hw.get(DcMotorEx.class, "poshka");
         right = hw.get(DcMotorEx.class, "poshka2");
 
-        // как в DeviceTest / Robot
         left .setDirection(DcMotorEx.Direction.REVERSE);
         right.setDirection(DcMotorEx.Direction.REVERSE);
 
@@ -48,64 +47,50 @@ public final class Shooter {
 
     // ==================== API ====================
 
-    /** Целевая скорость в ticks/s. */
-    public void setTargetVelocity(double v) { targetVelocity = Math.max(0, v); }
-
-    /** Удобная обёртка: цель как доля от MAX_VELOCITY, [0..1]. */
-    public void setTargetPower(double p) {
-        setTargetVelocity(clamp(p, 0, 1) * MAX_VELOCITY);
+    /** Запустить пушку на скорости из {@link RobotConfig#shooterPower}. */
+    public void start() {
+        targetVelocity = RobotConfig.shooterPower * MAX_VELOCITY;
+        running = true;
     }
 
-    public void setIntegralEnabled(boolean e) {
-        integralEnabled = e;
-        if (!e) integral = 0;
+    /** Остановить пушку. */
+    public void stop() {
+        running = false;
+        targetVelocity = 0;
+        applyPower(0);
     }
-    public boolean integralIsEnabled() { return integralEnabled; }
+
+    /** Достигла ли пушка скорости: отставание не больше {@link #velocityTol}.
+     *  Если пушка остановлена — false. */
+    public boolean reachedSpeed() {
+        if (!running) return false;
+        return (targetVelocity - getVelocity()) < velocityTol;
+    }
 
     public double  getTargetVelocity() { return targetVelocity; }
     public double  getVelocity()       { return Math.abs(left.getVelocity()); }
-    public boolean atTarget() {
-        return Math.abs(getVelocity() - targetVelocity) < velocityTol;
-    }
+    public boolean isRunning()         { return running; }
 
-    // ==================== PID ====================
+    // ==================== Контур ====================
 
-    /** Крутить каждый тик, если работаем в замкнутом контуре. */
+    /** Вызывать каждый тик, пока опмод активен. */
     public void update() {
+        if (!running) return;
+
         double current = getVelocity();
-        double errNorm = (targetVelocity - current) / MAX_VELOCITY;
-        double ff      =  targetVelocity           / MAX_VELOCITY;
+        double lag     = targetVelocity - current;
 
-        double p = kP * errNorm;
-        double d = kD * (errNorm - lastErrorNorm);
-        lastErrorNorm = errNorm;
-
-        if (integralEnabled) {
-            integral = clamp(integral + errNorm, -integralMax, integralMax);
-        } else {
-            integral = 0;
+        // Сильно просели — игнорим регулятор, даём полный газ.
+        if (lag > velocityTol) {
+            applyPower(1.0);
+            return;
         }
-        double i = kI * integral;
 
-        applyPower(clamp(ff + p + i + d, -1, 1));
-    }
+        double errNorm = lag / MAX_VELOCITY;
+        double ff      = targetVelocity / MAX_VELOCITY;
+        double p       = kP * errNorm;
 
-    // ==================== Ручной режим ====================
-
-    /** Прямая мощность, PID не участвует. */
-    public void setPower(double p) {
-        targetVelocity = 0;
-        integral       = 0;
-        lastErrorNorm  = 0;
-        applyPower(clamp(p, -1, 1));
-    }
-
-    /** Погасить моторы, сбросить состояние. */
-    public void stop() {
-        targetVelocity = 0;
-        integral       = 0;
-        lastErrorNorm  = 0;
-        applyPower(0);
+        applyPower(clamp(ff + p, -1, 1));
     }
 
     // ==================== Внутреннее ====================
