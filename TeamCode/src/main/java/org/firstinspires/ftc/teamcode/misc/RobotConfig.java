@@ -31,4 +31,6 @@ public class RobotConfig {
     public static final double LOCKER_UNLOCK = 180.0 / (360.0 * 5.0);
     public static final double INTAKE_UP = 0.0;
     public static final double INTAKE_DOWN = 170.0 / (360.0 * 5.0);
+    public static final double FLOWER_UP = 0.0;
+    public static final double FLOWER_DOWN = 385.0 / (360.0 * 5.0);
 }
