@@ -20,7 +20,7 @@ public class RobotConfig {
     /** Тип управления:
      *  true  = field-centric (стик в кадре оператора, вектор поворачивается),
      *  false = robot-centric (стик в кадре робота, без поворота). */
-    public static boolean fieldCentric = true;
+    public static boolean fieldCentric = false;
 
     public static final double CM_PER_INCH = 2.54;
     public static final double PINPOINT_RESOLUTION = 18.6256756258 * 4;

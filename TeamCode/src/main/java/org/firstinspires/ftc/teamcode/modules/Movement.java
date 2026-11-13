@@ -7,6 +7,7 @@ import static org.firstinspires.ftc.teamcode.misc.Util.rotateVector;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -41,10 +42,10 @@ public final class Movement {
         mLR = hardwareMap.get(DcMotorEx.class, "motor_lr");
         mRF = hardwareMap.get(DcMotorEx.class, "motor_rf");
         mRR = hardwareMap.get(DcMotorEx.class, "motor_rr");
-        mLF.setDirection(DcMotorEx.Direction.FORWARD);
-        mLR.setDirection(DcMotorEx.Direction.FORWARD);
-        mRF.setDirection(DcMotorEx.Direction.REVERSE);
-        mRR.setDirection(DcMotorEx.Direction.REVERSE);
+        mLF.setDirection(DcMotorEx.Direction.REVERSE);
+        mLR.setDirection(DcMotorEx.Direction.REVERSE);
+        mRF.setDirection(DcMotorEx.Direction.FORWARD);
+        mRR.setDirection(DcMotorEx.Direction.FORWARD);
         for (DcMotorEx m : new DcMotorEx[]{mLF, mLR, mRF, mRR}) {
             m.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
             m.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
@@ -56,7 +57,7 @@ public final class Movement {
         pinpoint.setOffsets(0, 0, DistanceUnit.MM);
         pinpoint.setEncoderResolution(PINPOINT_RESOLUTION, DistanceUnit.MM);
         pinpoint.setEncoderDirections(
-                GoBildaPinpointDriver.EncoderDirection.REVERSED,
+                GoBildaPinpointDriver.EncoderDirection.FORWARD,
                 GoBildaPinpointDriver.EncoderDirection.REVERSED);
         pinpoint.resetPosAndIMU();
     }
