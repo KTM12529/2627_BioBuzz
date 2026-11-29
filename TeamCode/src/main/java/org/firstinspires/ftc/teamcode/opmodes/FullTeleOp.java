@@ -12,8 +12,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.misc.RobotConfig;
-import org.firstinspires.ftc.teamcode.modules.Robot;
 import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
+import org.firstinspires.ftc.teamcode.modules.Robot;
 
 /**
  * TeleOp:
@@ -21,13 +21,13 @@ import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
  *    <li>стики — движение;</li>
  *    <li>RT — тоггл intake (пока LB зажат — RT игнорируется);</li>
  *    <li>LB (удержание) — запускает shooter + принудительно intake;
- *        когда шутер разогнался — включает sorting и unlock;
- *        при отпускании — shooter/sorting выключаются, locker блокируется,
- *        intake возвращается в состояние тоггла RT.</li>
- *    <li>LT (удержание) — АБСОЛЮТНЫЙ оверрайд:
- *        intake REV, sorting REV, locker UNLOCK, shooter OFF.
- *        При отпускании — всё возвращается в нормальное состояние
- *        (с учётом того, что LB/RT-тоггл могут быть активны).</li>
+ *        когда шутер разогнался — включает sorting и unlock;</li>
+ *    <li>LT (удержание) — АБСОЛЮТНЫЙ оверрайд назад:</li>
+ *    <li><b>X (удержание) — АВТОНОМНЫЙ ОВЕРРАЙД:</b> игнорирует всё,
+ *        едет в точку стрельбы из {@link AutoShootPark}, раскручивает
+ *        пушку на {@code RobotConfig.shooterPowerSlow} и стреляет
+ *        (intake + sorting + unlock). При отпускании — стоп шутера,
+ *        возврат в обычный TeleOp.</li>
  *  </ul>
  */
 @Config
@@ -38,16 +38,18 @@ public class FullTeleOp extends OpMode {
     private Robot robot;
     private final VelocityRamp ramp = new VelocityRamp();
 
-    // ---- Состояния ----
-    private boolean shooterOn = false;  // пока зажат LB (и не перебит LT)
-    private boolean intakeOn  = false;  // тоггл RT
-
-    // ---- Предыдущее состояние RT для фронта ----
+    // ---- Состояния обычного TeleOp ----
+    private boolean shooterOn = false;
+    private boolean intakeOn  = false;
     private boolean prevRT;
+
+    // ---- Состояния автономного оверрайда (X) ----
+    private enum AutoOverride { DRIVING, SPINNING, SHOOTING }
+    private AutoOverride autoOverride = null;   // null = обычный TeleOp
 
     @Override
     public void init() {
-        robot = new Robot(hardwareMap);   // intake OFF, локеры LOCK, shooter OFF
+        robot = new Robot(hardwareMap);
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
     }
 
@@ -57,10 +59,25 @@ public class FullTeleOp extends OpMode {
 
     @Override
     public void loop() {
+
+        // ================= X — АВТОНОМНЫЙ ОВЕРРАЙД =================
+        if (gamepad1.x) {
+            runAutoShootOverride();
+            return;   // весь остальной TeleOp игнорируется
+        }
+        if (autoOverride != null) {
+            // Только что отпустили X — возвращаемся в обычный TeleOp.
+            // Дальше обычная логика LB/RT/LT сама восстановит приводы.
+            robot.shooter.stop();
+            shooterOn = false;
+            ramp.reset();
+            autoOverride = null;
+        }
+
+        // ================= ДВИЖЕНИЕ =================
         pinpoint.update();
         Pose2D pose = pinpoint.getPosition();
 
-        // ================= ДВИЖЕНИЕ =================
         double rawFwd = stick(-gamepad1.left_stick_y) * teleOpSpeed;
         double rawRgt = stick( gamepad1.left_stick_x) * teleOpSpeed;
         double rot    = stick( gamepad1.right_stick_x) * teleOpSpeed;
@@ -77,24 +94,20 @@ public class FullTeleOp extends OpMode {
         boolean rtPressed = gamepad1.right_trigger > 0.5;
 
         // ================= INTAKE: RT = тоггл =================
-        // Игнорируем RT, пока зажат LB или LT — чтобы состояние тоггла
-        // не дёргалось во время оверрайдов.
         if (!lbHeld && !ltHeld && rtPressed && !prevRT) {
             intakeOn = !intakeOn;
         }
         prevRT = rtPressed;
 
-        // ================= SHOOTER: LB = удержание, LT = принудительный стоп =================
+        // ================= SHOOTER: LB = удержание, LT = стоп =================
         if (ltHeld) {
-            // LT перебивает LB: глушим шутер. Если отпустить LT, а LB всё ещё
-            // зажат — на следующей итерации шутер снова стартует и разгоняется.
             if (shooterOn) {
                 robot.shooter.stop();
                 shooterOn = false;
             }
         } else {
             if (lbHeld && !shooterOn) {
-                robot.shooter.start(RobotConfig.shooterPowerFast);   // ← fast в телеопе
+                robot.shooter.start(RobotConfig.shooterPowerFast);
                 shooterOn = true;
             } else if (!lbHeld && shooterOn) {
                 robot.shooter.stop();
@@ -106,7 +119,6 @@ public class FullTeleOp extends OpMode {
         boolean ready = shooterOn && robot.shooter.reachedSpeed();
 
         // ================= INTAKE (выход) =================
-        // LT — абсолютный оверрайд (назад), иначе приоритет LB → RT-тоггл → OFF.
         if (ltHeld) {
             robot.intakeReverse();
         } else if (lbHeld || intakeOn) {
@@ -116,8 +128,6 @@ public class FullTeleOp extends OpMode {
         }
 
         // ================= SORTING + LOCKER =================
-        // LT: sorting REV + locker UNLOCK.
-        // Иначе: только когда LB зажат и шутер разогнался → sorting FWD + UNLOCK.
         if (ltHeld) {
             robot.sortingReverse();
             robot.unlock();
@@ -143,6 +153,80 @@ public class FullTeleOp extends OpMode {
         telemetry.addData("Sorting",
                 ltHeld ? "REV (LT override)"
                         : ((lbHeld && ready) ? "FWD" : "OFF"));
+    }
+
+    // ============================================================
+    // X — автономный оверрайд (как AutoShootPark)
+    // ============================================================
+    private void runAutoShootOverride() {
+
+        // ---- Вход в режим (первый кадр при зажатом X) ----
+        if (autoOverride == null) {
+            autoOverride = AutoOverride.DRIVING;
+            robot.shooter.stop();
+            shooterOn = false;
+            ramp.reset();
+        }
+
+        // Синхронизируем edge-детект RT, чтобы при выходе не было фантомного тоггла.
+        prevRT = gamepad1.right_trigger > 0.5;
+
+        robot.movement.updatePinpoint();
+
+        final double TX   = AutoShootPark.SHOOT_X;
+        final double TY   = AutoShootPark.SHOOT_Y;
+        final double TYAW = AutoShootPark.SHOOT_YAW;
+
+        switch (autoOverride) {
+
+            // 1. Едем к точке стрельбы
+            case DRIVING: {
+                if (robot.movement.goToPoint(TX, TY, TYAW)) {
+                    robot.shooter.start(RobotConfig.shooterPowerSlow);
+                    autoOverride = AutoOverride.SPINNING;
+                }
+                break;
+            }
+
+            // 2. Держим позицию, ждём раскрутки
+            case SPINNING: {
+                robot.movement.goToPoint(TX, TY, TYAW);
+                robot.shooter.update();
+                if (robot.shooter.reachedSpeed()) {
+                    robot.intakeOn();
+                    robot.sortingOn();
+                    robot.unlock();
+                    autoOverride = AutoOverride.SHOOTING;
+                }
+                break;
+            }
+
+            // 3. Стреляем, пока X зажат
+            case SHOOTING: {
+                robot.movement.goToPoint(TX, TY, TYAW);
+                robot.shooter.update();
+                if (robot.shooter.reachedSpeed()) {
+                    robot.intakeOn();
+                    robot.sortingOn();
+                    robot.unlock();
+                } else {
+                    // просадка оборотов — сбрасываем подачу
+                    robot.intakeOff();
+                    robot.sortingOff();
+                    robot.lock();
+                }
+                break;
+            }
+        }
+
+        // ---- Телеметрия оверрайда ----
+        telemetry.addLine("=== AUTO-SHOOT OVERRIDE (X held) ===");
+        telemetry.addData("State", autoOverride);
+        telemetry.addData("Target (m,m,rad)", "(%.2f, %.2f, %.2f)", TX, TY, TYAW);
+        telemetry.addData("Pose", robot.movement.getPose());
+        telemetry.addData("Shooter vel/target", "%.0f / %.0f",
+                robot.shooter.getVelocity(), robot.shooter.getTargetVelocity());
+        telemetry.addData("Ready", robot.shooter.reachedSpeed());
     }
 
     @Override
