@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.modules;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.misc.RobotConfig;
@@ -36,11 +37,11 @@ public final class Shooter {
     private long    speedReachedAtNs = 0L;
 
     public Shooter(HardwareMap hw) {
-        left  = hw.get(DcMotorEx.class, "poshka");
-        right = hw.get(DcMotorEx.class, "poshka2");
+        left  = hw.get(DcMotorEx.class, "shooter");
+        right = hw.get(DcMotorEx.class, "shooter2");
 
-        left .setDirection(DcMotorEx.Direction.REVERSE);
-        right.setDirection(DcMotorEx.Direction.REVERSE);
+        left .setDirection(DcMotorEx.Direction.FORWARD);
+        right.setDirection(DcMotorEx.Direction.FORWARD);
 
         for (DcMotorEx m : new DcMotorEx[]{left, right}) {
             m.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);

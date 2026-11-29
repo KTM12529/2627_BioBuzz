@@ -54,11 +54,11 @@ public final class Movement {
 
     public void setPinpoint(GoBildaPinpointDriver pinpoint) {
         this.pinpoint = pinpoint;
-        pinpoint.setOffsets(0, 0, DistanceUnit.MM);
+        pinpoint.setOffsets(-100, 0, DistanceUnit.MM);
         pinpoint.setEncoderResolution(PINPOINT_RESOLUTION, DistanceUnit.MM);
         pinpoint.setEncoderDirections(
-                GoBildaPinpointDriver.EncoderDirection.FORWARD,
-                GoBildaPinpointDriver.EncoderDirection.REVERSED);
+                GoBildaPinpointDriver.EncoderDirection.REVERSED,
+                GoBildaPinpointDriver.EncoderDirection.FORWARD);
         pinpoint.resetPosAndIMU();
     }
     public Pose2D getPose() { requirePinpoint(); return pinpoint.getPosition(); }
@@ -143,6 +143,7 @@ public final class Movement {
 
     // =====================================================================
     private void driveRaw(double forward, double right, double rotation, boolean normalize) {
+        rotation = -rotation;  // костыль
         double lf = forward + right - rotation;
         double lr = forward - right - rotation;
         double rf = forward - right + rotation;

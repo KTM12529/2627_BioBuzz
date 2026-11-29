@@ -16,7 +16,6 @@ public class ShooterTest extends LinearOpMode {
         robot = new Robot(hardwareMap);
 
         // intake вниз + запуск втягивания, сортировка включена
-        robot.intakeDown();
         robot.intakeOn();
         robot.sortingOn();
 
@@ -30,8 +29,7 @@ public class ShooterTest extends LinearOpMode {
         try {
             while (opModeIsActive()) {
                 // ---- LB / RB: удержание = unlock, отпускание = lock ----
-                if (gamepad1.left_bumper)  robot.unlockL(); else robot.lockL();
-                if (gamepad1.right_bumper) robot.unlockR(); else robot.lockR();
+                if (gamepad1.left_bumper || gamepad1.right_bumper)  robot.unlock(); else robot.lock();
 
                 // ---- управление пушкой ----
                 if (gamepad1.a) robot.shooter.start();

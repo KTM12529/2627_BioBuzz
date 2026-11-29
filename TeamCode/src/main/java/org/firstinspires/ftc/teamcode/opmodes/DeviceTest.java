@@ -13,8 +13,7 @@ public class DeviceTest extends OpMode {
 
     // Серво: позиция в градусах (0..1800 = 5 оборотов)
     public static double intakeServoPos = 0;  // 0: up; 170: down
-    public static double lockerLPos = 0;  // 0: lock; 180: unlock
-    public static double lockerRPos = 0;
+    public static double lockerPos = 0;  // 0: lock; 180: unlock
     public static double flowerServoPos = 0;  // 385: down; 0: up
 
     // Моторы: мощность -1.0..1.0
@@ -26,18 +25,17 @@ public class DeviceTest extends OpMode {
 
     private static final double SERVO_RANGE_DEG = 5.0 * 360.0; // 1800°
 
-    Servo intakeServo, lockerL, lockerR, flowerServo;
+    Servo intakeServo, locker, flowerServo;
     DcMotorEx poshka, poshka2, intakeMotor, sortingMotor;
 
     @Override
     public void init() {
         intakeServo  = hardwareMap.get(Servo.class,      "intake_servo");
-        lockerL      = hardwareMap.get(Servo.class,      "locker_l");
-        lockerR      = hardwareMap.get(Servo.class,      "locker_r");
+        locker      = hardwareMap.get(Servo.class,      "locker");
         flowerServo  = hardwareMap.get(Servo.class,  "flower_servo");
 
-        poshka       = hardwareMap.get(DcMotorEx.class,  "poshka");
-        poshka2      = hardwareMap.get(DcMotorEx.class,  "poshka2");
+        poshka       = hardwareMap.get(DcMotorEx.class,  "shooter");
+        poshka2      = hardwareMap.get(DcMotorEx.class,  "shooter2");
         intakeMotor  = hardwareMap.get(DcMotorEx.class,  "intake_motor");
         sortingMotor = hardwareMap.get(DcMotorEx.class,  "sorting_motor");
 
@@ -51,8 +49,7 @@ public class DeviceTest extends OpMode {
     @Override
     public void loop() {
         intakeServo.setPosition(intakeServoPos / SERVO_RANGE_DEG);
-        lockerL.setPosition(lockerLPos / SERVO_RANGE_DEG);
-        lockerR.setPosition(lockerRPos / SERVO_RANGE_DEG);
+        locker.setPosition(lockerPos / SERVO_RANGE_DEG);
         flowerServo.setPosition(flowerServoPos / SERVO_RANGE_DEG);
 
         poshka.setPower(poshkaPower);

@@ -15,7 +15,15 @@ import org.firstinspires.ftc.teamcode.modules.Robot;
 import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
 
 /**
- * Обычный TeleOp: левый стик — движение, правый — поворот.
+ * TeleOp:
+ *  <ul>
+ *    <li>стики — движение;</li>
+ *    <li>RT — тоггл intake (пока LB зажат — RT игнорируется);</li>
+ *    <li>LB (удержание) — запускает shooter + принудительно intake;
+ *        когда шутер разогнался — включает sorting и unlock;
+ *        при отпускании — shooter/sorting выключаются, locker блокируется,
+ *        intake возвращается в состояние тоггла RT.</li>
+ *  </ul>
  */
 @Config
 @com.qualcomm.robotcore.eventloop.opmode.TeleOp(name = "Full TeleOp", group = "TeleOp")
@@ -26,24 +34,20 @@ public class FullTeleOp extends OpMode {
     private final VelocityRamp ramp = new VelocityRamp();
 
     // ---- Состояния ----
-    private boolean shooterOn  = false;  // включается/выключается удержанием LB
-    private boolean intakeOn   = false;  // переключается RB
-    private boolean flowerDown = false;  // переключается X
+    private boolean shooterOn = false;  // пока зажат LB
+    private boolean intakeOn  = false;  // тоггл RT
 
-    // ---- Предыдущее состояние кнопок для фронта ----
-    private boolean prevRB;
-    private boolean prevX;
+    // ---- Предыдущее состояние RT для фронта ----
+    private boolean prevRT;
 
     @Override
     public void init() {
-        robot = new Robot(hardwareMap);   // intake UP, локеры LOCK, shooter OFF, flower UP
+        robot = new Robot(hardwareMap);   // intake OFF, локеры LOCK, shooter OFF
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
     }
 
     @Override
     public void start() {
-        // Матч начался — опускаем интейк (в init он был поднят).
-        robot.intakeDown();
     }
 
     @Override
@@ -62,64 +66,56 @@ public class FullTeleOp extends OpMode {
         double[] v = ramp.update(moved[1], moved[0], rot);
         robot.movement.driveVel(v[0], v[1], v[2]);
 
-        // ================= ШУТЕР + ЛОКЕРЫ: LB = удержание =================
-        boolean lbHeld = gamepad1.left_bumper;
+        // ================= ЧТЕНИЕ КНОПОК =================
+        boolean lbHeld    = gamepad1.left_bumper;
+        boolean rtPressed = gamepad1.right_trigger > 0.5;
 
-        if (lbHeld) {
-            if (!shooterOn) {
-                robot.shooter.start();
-                shooterOn = true;
-            }
-        } else {
-            if (shooterOn) {
-                robot.shooter.stop();
-                shooterOn = false;
-            }
+        // ================= INTAKE: RT = тоггл =================
+        // Пока LB зажат — игнорируем RT, чтобы состояние «как было» сохранилось.
+        if (!lbHeld && rtPressed && !prevRT) {
+            intakeOn = !intakeOn;
+        }
+        prevRT = rtPressed;
+
+        // ================= SHOOTER: LB = удержание =================
+        if (lbHeld && !shooterOn) {
+            robot.shooter.start();
+            shooterOn = true;
+        } else if (!lbHeld && shooterOn) {
+            robot.shooter.stop();
+            shooterOn = false;
         }
 
-        robot.shooter.update();
+        if (shooterOn) robot.shooter.update();
+        boolean ready = shooterOn && robot.shooter.reachedSpeed();
 
-        boolean ready = robot.shooter.reachedSpeed();
+        // ================= INTAKE (выход) =================
+        // LB форсирует intake вне зависимости от тоггла RT.
+        if (lbHeld || intakeOn) {
+            robot.intakeOn();
+        } else {
+            robot.intakeOff();
+        }
 
-        // Локеры разблокируются только пока LB удерживается и шутер разогнался.
+        // ================= SORTING + LOCKER =================
+        // Только когда LB зажат и шутер разогнался.
         if (lbHeld && ready) {
-            robot.unlockL();
-            robot.unlockR();
+            robot.sortingOn();
+            robot.unlock();
         } else {
-            robot.lockL();
-            robot.lockR();
+            robot.sortingOff();
+            robot.lock();
         }
-
-        // ================= INTAKE: RB = переключение =================
-        if (gamepad1.right_bumper && !prevRB) {
-            if (intakeOn) {
-                robot.intakeOff();
-                robot.sortingOff();
-                intakeOn = false;
-            } else {
-                robot.intakeOn();
-                robot.sortingOn();
-                intakeOn = true;
-            }
-        }
-        prevRB = gamepad1.right_bumper;
-
-        // ================= FLOWER: X = вверх/вниз =================
-        if (gamepad1.x && !prevX) {
-            flowerDown = !flowerDown;
-            if (flowerDown) robot.flowerDown(); else robot.flowerUp();
-        }
-        prevX = gamepad1.x;
 
         // ================= ТЕЛЕМЕТРИЯ =================
         telemetry.addData("Shooter", shooterOn ? "ON (LB held)" : "OFF");
         telemetry.addData("Shooter vel", "%.0f / %.0f",
                 robot.shooter.getVelocity(), robot.shooter.getTargetVelocity());
         telemetry.addData("Ready", ready);
-        telemetry.addData("Locker L", (lbHeld && ready) ? "UNLOCK" : "LOCK");
-        telemetry.addData("Locker R", (lbHeld && ready) ? "UNLOCK" : "LOCK");
-        telemetry.addData("Intake motor", intakeOn ? "ON" : "OFF");
-        telemetry.addData("Flower", flowerDown ? "DOWN" : "UP");
+        telemetry.addData("Locker", (lbHeld && ready) ? "UNLOCK" : "LOCK");
+        telemetry.addData("Intake (toggle RT)", intakeOn ? "ON" : "OFF");
+        telemetry.addData("Intake (output)",    (lbHeld || intakeOn) ? "ON" : "OFF");
+        telemetry.addData("Sorting", (lbHeld && ready) ? "ON" : "OFF");
     }
 
     @Override

@@ -22,8 +22,8 @@ public class RobotConfig {
      *  false = robot-centric (стик в кадре робота, без поворота). */
     public static boolean fieldCentric = false;
 
-    public static double intakeSpeed = 0.5;
-    public static double sortingSpeed = 0.3;
+    public static double intakeSpeed = 0.7;
+    public static double sortingSpeed = 1;
 
     public static double shooterSpeedReachDelaySec = 0.1;
 
@@ -31,14 +31,12 @@ public class RobotConfig {
 
     /** Целевая мощность пушки (доля от MAX_VELOCITY), 0..1.
      *  0.56 — оптимальный подобранный режим. */
-    public static double shooterPower = 0.56;
+    public static double shooterPower = 0.44;
 
     public static final double CM_PER_INCH = 2.54;
     public static final double PINPOINT_RESOLUTION = 18.6256756258 * 4;
     public static final double LOCKER_LOCK = 0.0;
     public static final double LOCKER_UNLOCK = 180.0 / (360.0 * 5.0);
-    public static final double INTAKE_UP = 0.0;
-    public static final double INTAKE_DOWN = 170.0 / (360.0 * 5.0);
     public static final double FLOWER_UP = 0.0;
     public static final double FLOWER_DOWN = 385.0 / (360.0 * 5.0);
 }
