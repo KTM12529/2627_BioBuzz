@@ -11,7 +11,7 @@ public class RobotConfig {
     public static double stickDeadzone = 0.05;
 
     // Число, на которое домножается скорость в телеопе
-    public static double teleOpSpeed = 0.7;
+    public static double teleOpSpeed = 1;
 
     /** Угол, под которым "смотрит" оператор в field-фрейме (рад, CCW).
      *  0 = как начальная ориентация робота. */
@@ -22,7 +22,7 @@ public class RobotConfig {
      *  false = robot-centric (стик в кадре робота, без поворота). */
     public static boolean fieldCentric = false;
 
-    public static double intakeSpeed = 0.7;
+    public static double intakeSpeed = 0.9;
     public static double sortingSpeed = 1;
 
     public static double shooterSpeedReachDelaySec = 0.2;
@@ -42,7 +42,7 @@ public class RobotConfig {
     public static double shooterPowerFast = 0.45;
 
     /** «Медленный» режим пушки — используется в автономе. */
-    public static double shooterPowerSlow = 0.43;
+    public static double shooterPowerSlow = 0.44;
 
     public static final double CM_PER_INCH = 2.54;
     public static final double PINPOINT_RESOLUTION = 18.6256756258 * 4;

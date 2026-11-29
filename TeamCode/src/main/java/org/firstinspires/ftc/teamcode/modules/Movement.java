@@ -59,7 +59,7 @@ public final class Movement {
         pinpoint.setEncoderDirections(
                 GoBildaPinpointDriver.EncoderDirection.REVERSED,
                 GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        pinpoint.resetPosAndIMU();
+//        pinpoint.resetPosAndIMU();
     }
     public Pose2D getPose() { requirePinpoint(); return pinpoint.getPosition(); }
 

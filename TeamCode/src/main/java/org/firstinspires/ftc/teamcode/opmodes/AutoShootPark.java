@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import org.firstinspires.ftc.teamcode.misc.RobotConfig;
 import org.firstinspires.ftc.teamcode.modules.Robot;
+import org.firstinspires.ftc.teamcode.modules.Shooter;
 
 /**
  * Автоном (итеративный): доехать до точки стрельбы → раскрутить пушку →

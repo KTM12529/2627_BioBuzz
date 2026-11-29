@@ -5,6 +5,7 @@ import static org.firstinspires.ftc.teamcode.misc.RobotConfig.teleOpSpeed;
 import static org.firstinspires.ftc.teamcode.misc.Util.applyControlFrame;
 import static org.firstinspires.ftc.teamcode.misc.Util.stick;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -14,6 +15,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.misc.RobotConfig;
 import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
 import org.firstinspires.ftc.teamcode.modules.Robot;
+import org.firstinspires.ftc.teamcode.modules.Shooter;
 
 /**
  * TeleOp:
@@ -51,6 +53,7 @@ public class FullTeleOp extends OpMode {
     public void init() {
         robot = new Robot(hardwareMap);
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+        telemetry = FtcDashboard.getInstance().getTelemetry();
     }
 
     @Override
@@ -142,8 +145,22 @@ public class FullTeleOp extends OpMode {
         // ================= ТЕЛЕМЕТРИЯ =================
         telemetry.addData("Shooter", shooterOn ? "ON (LB held)"
                 : (ltHeld ? "OFF (LT override)" : "OFF"));
-        telemetry.addData("Shooter vel", "%.0f / %.0f",
-                robot.shooter.getVelocity(), robot.shooter.getTargetVelocity());
+
+// --- 3 канала для графика: только когда идёт стрельба ---
+        if (shooterOn) {
+            double velocity  = robot.shooter.getVelocity();
+            double targetVel = robot.shooter.getTargetVelocity();
+            double threshold = robot.shooter.getThresholdVelocity();
+
+            telemetry.addData("velocity",     velocity);
+            telemetry.addData("targetVel",    targetVel);
+            telemetry.addData("thresholdVel", threshold);
+
+            // опционально: компактная строка для глаза
+            telemetry.addData("Shooter vel/target/thr", "%.0f / %.0f / %.0f",
+                    velocity, targetVel, threshold);
+        }
+
         telemetry.addData("Ready", ready);
         telemetry.addData("Locker", (ltHeld || (lbHeld && ready)) ? "UNLOCK" : "LOCK");
         telemetry.addData("Intake (toggle RT)", intakeOn ? "ON" : "OFF");
