@@ -25,13 +25,13 @@ public class RobotConfig {
     public static double intakeSpeed = 0.7;
     public static double sortingSpeed = 1;
 
-    public static double shooterSpeedReachDelaySec = 0.1;
+    public static double shooterSpeedReachDelaySec = 0.2;
 
     // ==================== Пушка ====================
 
     /** Целевая мощность пушки (доля от MAX_VELOCITY), 0..1.
      *  0.56 — оптимальный подобранный режим. */
-    public static double shooterPower = 0.44;
+    public static double shooterPower = 0.43;
 
     public static final double CM_PER_INCH = 2.54;
     public static final double PINPOINT_RESOLUTION = 18.6256756258 * 4;

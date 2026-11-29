@@ -88,6 +88,16 @@ public final class Movement {
         driveVel(forward, right, rotation, normalizeWheels);
     }
 
+    public void resetPinpoint() {
+        requirePinpoint();
+        pinpoint.resetPosAndIMU();
+    }
+
+    public void updatePinpoint() {
+        requirePinpoint();
+        pinpoint.update();
+    }
+
     // =====================================================================
     // Каскад: ошибка позиции → желаемая скорость → driveVel.
     // Цель: (x, y) в метрах, yaw в радианах, ПРОТИВ ЧАСОВОЙ (как у Pinpoint).
@@ -142,7 +152,7 @@ public final class Movement {
     }
 
     // =====================================================================
-    private void driveRaw(double forward, double right, double rotation, boolean normalize) {
+    public void driveRaw(double forward, double right, double rotation, boolean normalize) {
         rotation = -rotation;  // костыль
         double lf = forward + right - rotation;
         double lr = forward - right - rotation;

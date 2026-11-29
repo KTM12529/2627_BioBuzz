@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.teamcode.misc.RobotConfig;
 import org.firstinspires.ftc.teamcode.modules.Robot;
 import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
 
@@ -23,6 +24,10 @@ import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
  *        когда шутер разогнался — включает sorting и unlock;
  *        при отпускании — shooter/sorting выключаются, locker блокируется,
  *        intake возвращается в состояние тоггла RT.</li>
+ *    <li>LT (удержание) — АБСОЛЮТНЫЙ оверрайд:
+ *        intake REV, sorting REV, locker UNLOCK, shooter OFF.
+ *        При отпускании — всё возвращается в нормальное состояние
+ *        (с учётом того, что LB/RT-тоггл могут быть активны).</li>
  *  </ul>
  */
 @Config
@@ -34,7 +39,7 @@ public class FullTeleOp extends OpMode {
     private final VelocityRamp ramp = new VelocityRamp();
 
     // ---- Состояния ----
-    private boolean shooterOn = false;  // пока зажат LB
+    private boolean shooterOn = false;  // пока зажат LB (и не перебит LT)
     private boolean intakeOn  = false;  // тоггл RT
 
     // ---- Предыдущее состояние RT для фронта ----
@@ -48,6 +53,7 @@ public class FullTeleOp extends OpMode {
 
     @Override
     public void start() {
+        RobotConfig.shooterPower = 0.45;
     }
 
     @Override
@@ -68,38 +74,55 @@ public class FullTeleOp extends OpMode {
 
         // ================= ЧТЕНИЕ КНОПОК =================
         boolean lbHeld    = gamepad1.left_bumper;
+        boolean ltHeld    = gamepad1.left_trigger > 0.5;
         boolean rtPressed = gamepad1.right_trigger > 0.5;
 
         // ================= INTAKE: RT = тоггл =================
-        // Пока LB зажат — игнорируем RT, чтобы состояние «как было» сохранилось.
-        if (!lbHeld && rtPressed && !prevRT) {
+        // Игнорируем RT, пока зажат LB или LT — чтобы состояние тоггла
+        // не дёргалось во время оверрайдов.
+        if (!lbHeld && !ltHeld && rtPressed && !prevRT) {
             intakeOn = !intakeOn;
         }
         prevRT = rtPressed;
 
-        // ================= SHOOTER: LB = удержание =================
-        if (lbHeld && !shooterOn) {
-            robot.shooter.start();
-            shooterOn = true;
-        } else if (!lbHeld && shooterOn) {
-            robot.shooter.stop();
-            shooterOn = false;
+        // ================= SHOOTER: LB = удержание, LT = принудительный стоп =================
+        if (ltHeld) {
+            // LT перебивает LB: глушим шутер. Если отпустить LT, а LB всё ещё
+            // зажат — на следующей итерации шутер снова стартует и разгоняется.
+            if (shooterOn) {
+                robot.shooter.stop();
+                shooterOn = false;
+            }
+        } else {
+            if (lbHeld && !shooterOn) {
+                robot.shooter.start();
+                shooterOn = true;
+            } else if (!lbHeld && shooterOn) {
+                robot.shooter.stop();
+                shooterOn = false;
+            }
         }
 
         if (shooterOn) robot.shooter.update();
         boolean ready = shooterOn && robot.shooter.reachedSpeed();
 
         // ================= INTAKE (выход) =================
-        // LB форсирует intake вне зависимости от тоггла RT.
-        if (lbHeld || intakeOn) {
+        // LT — абсолютный оверрайд (назад), иначе приоритет LB → RT-тоггл → OFF.
+        if (ltHeld) {
+            robot.intakeReverse();
+        } else if (lbHeld || intakeOn) {
             robot.intakeOn();
         } else {
             robot.intakeOff();
         }
 
         // ================= SORTING + LOCKER =================
-        // Только когда LB зажат и шутер разогнался.
-        if (lbHeld && ready) {
+        // LT: sorting REV + locker UNLOCK.
+        // Иначе: только когда LB зажат и шутер разогнался → sorting FWD + UNLOCK.
+        if (ltHeld) {
+            robot.sortingReverse();
+            robot.unlock();
+        } else if (lbHeld && ready) {
             robot.sortingOn();
             robot.unlock();
         } else {
@@ -108,14 +131,19 @@ public class FullTeleOp extends OpMode {
         }
 
         // ================= ТЕЛЕМЕТРИЯ =================
-        telemetry.addData("Shooter", shooterOn ? "ON (LB held)" : "OFF");
+        telemetry.addData("Shooter", shooterOn ? "ON (LB held)"
+                : (ltHeld ? "OFF (LT override)" : "OFF"));
         telemetry.addData("Shooter vel", "%.0f / %.0f",
                 robot.shooter.getVelocity(), robot.shooter.getTargetVelocity());
         telemetry.addData("Ready", ready);
-        telemetry.addData("Locker", (lbHeld && ready) ? "UNLOCK" : "LOCK");
+        telemetry.addData("Locker", (ltHeld || (lbHeld && ready)) ? "UNLOCK" : "LOCK");
         telemetry.addData("Intake (toggle RT)", intakeOn ? "ON" : "OFF");
-        telemetry.addData("Intake (output)",    (lbHeld || intakeOn) ? "ON" : "OFF");
-        telemetry.addData("Sorting", (lbHeld && ready) ? "ON" : "OFF");
+        telemetry.addData("Intake (output)",
+                ltHeld ? "REV (LT override)"
+                        : ((lbHeld || intakeOn) ? "FWD" : "OFF"));
+        telemetry.addData("Sorting",
+                ltHeld ? "REV (LT override)"
+                        : ((lbHeld && ready) ? "FWD" : "OFF"));
     }
 
     @Override

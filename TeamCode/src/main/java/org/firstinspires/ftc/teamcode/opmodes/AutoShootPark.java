@@ -4,14 +4,16 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
+import org.firstinspires.ftc.teamcode.misc.RobotConfig;
 import org.firstinspires.ftc.teamcode.modules.Robot;
 
 /**
  * Автоном (итеративный): доехать до точки стрельбы → раскрутить пушку →
- * пострелять N секунд → уехать в точку парковки.
+ * пострелять N секунд → проехать через промежуточную точку → уехать в точку парковки.
  *
  * Параметры (через FTC Dashboard):
  *  - {@link #SHOOT_X}, {@link #SHOOT_Y}, {@link #SHOOT_YAW} — точка стрельбы (м, м, рад CCW+)
+ *  - {@link #MID_X},   {@link #MID_Y},   {@link #MID_YAW}   — промежуточная точка
  *  - {@link #PARK_X},  {@link #PARK_Y},  {@link #PARK_YAW}  — точка парковки
  *  - {@link #SHOOT_DURATION_SEC} — сколько секунд крутить intake/sorting после раскрутки
  */
@@ -20,12 +22,16 @@ import org.firstinspires.ftc.teamcode.modules.Robot;
 public class AutoShootPark extends OpMode {
 
     // ==================== ПАРАМЕТРЫ ====================
-    public static double SHOOT_X   = 0.0;   // м
+    public static double SHOOT_X   = -.20;   // м
     public static double SHOOT_Y   = 0.0;   // м
     public static double SHOOT_YAW = 0.0;   // рад, CCW+
 
-    public static double PARK_X    = 0.0;   // м
-    public static double PARK_Y    = 0.0;   // м
+    public static double MID_X    = -.635;   // м
+    public static double MID_Y    = -.855;   // м
+    public static double MID_YAW  = 0.0;   // рад, CCW+
+
+    public static double PARK_X    = -2.0;   // м
+    public static double PARK_Y    = -1.176;   // м
     public static double PARK_YAW  = 0.0;   // рад, CCW+
 
     /** Сколько секунд "стрелять" (intake + sorting + unlock) после разгона пушки. */
@@ -36,6 +42,7 @@ public class AutoShootPark extends OpMode {
         DRIVE_TO_SHOOT,
         SPIN_UP,
         SHOOTING,
+        DRIVE_TO_MID,
         DRIVE_TO_PARK,
         DONE
     }
@@ -54,9 +61,11 @@ public class AutoShootPark extends OpMode {
 
         telemetry.addLine("Auto ready: Shoot & Park");
         telemetry.addData("SHOOT", "(%.2f, %.2f, %.2f)", SHOOT_X, SHOOT_Y, SHOOT_YAW);
+        telemetry.addData("MID",   "(%.2f, %.2f, %.2f)", MID_X,   MID_Y,   MID_YAW);
         telemetry.addData("PARK",  "(%.2f, %.2f, %.2f)", PARK_X,  PARK_Y,  PARK_YAW);
         telemetry.addData("SHOOT_DURATION_SEC", SHOOT_DURATION_SEC);
         telemetry.update();
+        robot.movement.resetPinpoint();
     }
 
     // ==================== INIT_LOOP ====================
@@ -68,6 +77,7 @@ public class AutoShootPark extends OpMode {
     // ==================== START ====================
     @Override
     public void start() {
+        RobotConfig.shooterPower = 0.43;
         // Сброс FSM на случай повторного запуска.
         state = State.DRIVE_TO_SHOOT;
         shootStartNs = 0L;
@@ -79,6 +89,7 @@ public class AutoShootPark extends OpMode {
 
         // Контур скорости пушки должен тикать всегда, чтобы регулятор жил.
         robot.shooter.update();
+        robot.movement.updatePinpoint();
 
         switch (state) {
 
@@ -111,18 +122,36 @@ public class AutoShootPark extends OpMode {
                 // Удерживаем позицию всё время стрельбы.
                 robot.movement.goToPoint(SHOOT_X, SHOOT_Y, SHOOT_YAW);
 
+                if (!robot.shooter.reachedSpeed()) {
+                    robot.intakeOff();
+                    robot.sortingOff();
+                    robot.lock();
+                } else {
+                    robot.intakeOn();
+                    robot.sortingOn();
+                    robot.unlock();
+                }
+
                 double elapsedSec = (System.nanoTime() - shootStartNs) / 1e9;
                 if (elapsedSec >= SHOOT_DURATION_SEC) {
                     robot.intakeOff();
                     robot.sortingOff();
                     robot.lock();
                     robot.shooter.stop();
+                    state = State.DRIVE_TO_MID;
+                }
+                break;
+            }
+
+            // ---- 4. Едем к промежуточной точке ---------------------------
+            case DRIVE_TO_MID: {
+                if (robot.movement.goToPoint(MID_X, MID_Y, MID_YAW)) {
                     state = State.DRIVE_TO_PARK;
                 }
                 break;
             }
 
-            // ---- 4. Едем к точке парковки --------------------------------
+            // ---- 5. Едем к точке парковки --------------------------------
             case DRIVE_TO_PARK: {
                 if (robot.movement.goToPoint(PARK_X, PARK_Y, PARK_YAW)) {
                     robot.movement.stop();
@@ -131,7 +160,7 @@ public class AutoShootPark extends OpMode {
                 break;
             }
 
-            // ---- 5. Стоим ------------------------------------------------
+            // ---- 6. Стоим ------------------------------------------------
             case DONE: {
                 // Держим позицию, чтобы робот не уехал от толчка.
                 robot.movement.goToPoint(PARK_X, PARK_Y, PARK_YAW);

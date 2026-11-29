@@ -59,8 +59,9 @@ public class Robot {
     }
 
     // ====================== INTAKE ======================
-    public void intakeOn()   { setIntakePower(-RobotConfig.intakeSpeed); }
-    public void intakeOff()  { setIntakePower(0); }
+    public void intakeOn()      { setIntakePower(-RobotConfig.intakeSpeed); }
+    public void intakeReverse() { setIntakePower( RobotConfig.intakeSpeed); }
+    public void intakeOff()     { setIntakePower(0); }
     public void setIntakePower(double power) { intakeMotor.setPower(power); }
 
     // ====================== SHOOTER =====================
@@ -79,8 +80,10 @@ public class Robot {
     }
 
     // ====================== SORTING =====================
-    public void sortingOn()  { setSortingPower(RobotConfig.sortingSpeed); }
-    public void sortingOff() { setSortingPower(0); }
+    // ====================== SORTING =====================
+    public void sortingOn()      { setSortingPower( RobotConfig.sortingSpeed); }
+    public void sortingReverse() { setSortingPower(-RobotConfig.sortingSpeed); }
+    public void sortingOff()     { setSortingPower(0); }
     public void setSortingPower(double power) { sortingMotor.setPower(power); }
 
     // ==================== ОБЩЕЕ =========================
