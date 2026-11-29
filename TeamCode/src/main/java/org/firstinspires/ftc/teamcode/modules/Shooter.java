@@ -53,10 +53,17 @@ public final class Shooter {
     // ==================== API ====================
 
     /** Запустить пушку на скорости из {@link RobotConfig#shooterPower}. */
+    /** Запустить пушку с мощностью из legacy-поля {@link RobotConfig#shooterPower}.
+     *  Сохранено для обратной совместимости; в опмодах используйте {@link #start(double)}. */
     public void start() {
-        targetVelocity  = RobotConfig.shooterPower * MAX_VELOCITY;
-        running         = true;
-        speedReached    = false;
+        start(RobotConfig.shooterPower);
+    }
+
+    /** Запустить пушку с заданной мощностью (доля от {@link #MAX_VELOCITY}, 0..1). */
+    public void start(double power) {
+        targetVelocity   = power * MAX_VELOCITY;
+        running          = true;
+        speedReached     = false;
         speedReachedAtNs = 0L;
     }
 

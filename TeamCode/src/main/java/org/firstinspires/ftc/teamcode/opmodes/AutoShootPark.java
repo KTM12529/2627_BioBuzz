@@ -77,7 +77,6 @@ public class AutoShootPark extends OpMode {
     // ==================== START ====================
     @Override
     public void start() {
-        RobotConfig.shooterPower = 0.43;
         // Сброс FSM на случай повторного запуска.
         state = State.DRIVE_TO_SHOOT;
         shootStartNs = 0L;
@@ -96,7 +95,7 @@ public class AutoShootPark extends OpMode {
             // ---- 1. Едем к точке стрельбы --------------------------------
             case DRIVE_TO_SHOOT: {
                 if (robot.movement.goToPoint(SHOOT_X, SHOOT_Y, SHOOT_YAW)) {
-                    robot.shooter.start();     // начинаем раскрутку
+                    robot.shooter.start(RobotConfig.shooterPowerSlow);     // начинаем раскрутку
                     state = State.SPIN_UP;
                 }
                 break;

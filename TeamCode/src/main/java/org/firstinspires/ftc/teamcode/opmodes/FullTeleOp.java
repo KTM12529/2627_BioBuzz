@@ -53,7 +53,6 @@ public class FullTeleOp extends OpMode {
 
     @Override
     public void start() {
-        RobotConfig.shooterPower = 0.45;
     }
 
     @Override
@@ -95,7 +94,7 @@ public class FullTeleOp extends OpMode {
             }
         } else {
             if (lbHeld && !shooterOn) {
-                robot.shooter.start();
+                robot.shooter.start(RobotConfig.shooterPowerFast);   // ← fast в телеопе
                 shooterOn = true;
             } else if (!lbHeld && shooterOn) {
                 robot.shooter.stop();

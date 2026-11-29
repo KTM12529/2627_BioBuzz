@@ -31,7 +31,18 @@ public class RobotConfig {
 
     /** Целевая мощность пушки (доля от MAX_VELOCITY), 0..1.
      *  0.56 — оптимальный подобранный режим. */
+
+    /** Legacy-скорость пушки (доля от MAX_VELOCITY), 0..1.
+     *  Оставлено для обратной совместимости — используется Shooter#start() без аргументов.
+     *  В новых опмодах используйте {@link #shooterPowerFast} (телеоп)
+     *  или {@link #shooterPowerSlow} (автоном). */
     public static double shooterPower = 0.43;
+
+    /** «Быстрый» режим пушки — используется в телеопе. */
+    public static double shooterPowerFast = 0.45;
+
+    /** «Медленный» режим пушки — используется в автономе. */
+    public static double shooterPowerSlow = 0.43;
 
     public static final double CM_PER_INCH = 2.54;
     public static final double PINPOINT_RESOLUTION = 18.6256756258 * 4;
