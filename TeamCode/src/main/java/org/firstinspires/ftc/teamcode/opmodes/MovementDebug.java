@@ -17,6 +17,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.modules.Movement;
+import org.firstinspires.ftc.teamcode.modules.Robot;
 import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
 
 /**
@@ -30,6 +31,8 @@ import org.firstinspires.ftc.teamcode.misc.VelocityRamp;
 @Config
 @TeleOp(name = "Movement debug", group = "Debug")
 public class MovementDebug extends OpMode {
+
+
     // start pos: [-1507, 413, 180]
 
     public static boolean alternate = false;
@@ -39,6 +42,7 @@ public class MovementDebug extends OpMode {
 
     private GoBildaPinpointDriver pinpoint;
     private Movement movement;
+    private Robot robot;
     private final VelocityRamp ramp = new VelocityRamp();
 
     /** [0] = X, [1] = O; null = не задана. {x, y, yawCCW} в метрах/радианах. */
@@ -50,8 +54,10 @@ public class MovementDebug extends OpMode {
     @Override
     public void init() {
         movement = new Movement(hardwareMap);
+        robot = new Robot(hardwareMap);
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         movement.setPinpoint(pinpoint);
+        robot.movement.resetPinpoint();
     }
 
     @Override

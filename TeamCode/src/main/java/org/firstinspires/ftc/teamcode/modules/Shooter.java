@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.modules;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.teamcode.misc.RobotConfig;
 
@@ -16,15 +17,18 @@ import org.firstinspires.ftc.teamcode.misc.RobotConfig;
 @Config
 public final class Shooter {
     private final DcMotorEx left, right;
+    public final VoltageSensor voltageSensor;
 
-    // --- P-регулятор (нормированные величины: v/MAX_VELOCITY) ---
-    public static double kP = 10.0;
+    public double nominalVoltage = 13.00;
+
+        // --- P-регулятор (нормированные величины: v/MAX_VELOCITY) ---
+    public static double kP = 11;
 
     /** Скорость при полной мощности (ticks/s). */
-    public static double MAX_VELOCITY = 2440.0;
+    public static double MAX_VELOCITY = 2040.0;
 
     /** Допустимое отставание скорости от целевой (ticks/s). */
-    public static double velocityTol = 50.0;
+    public static double velocityTol = 250.0;
 
     private boolean running        = false;
     private double  targetPower    = 0;
@@ -33,6 +37,8 @@ public final class Shooter {
     private long    speedReachedAtNs = 0L;
 
     public Shooter(HardwareMap hw) {
+        final double nominalVoltage;
+        voltageSensor = hw.get(VoltageSensor.class, "Control Hub");
         left  = hw.get(DcMotorEx.class, "shooter");
         right = hw.get(DcMotorEx.class, "shooter2");
 
@@ -135,7 +141,11 @@ public final class Shooter {
     // ==================== Внутреннее ====================
 
     private void applyPower(double p) {
-        left .setPower(p);
+        double currentVoltage = voltageSensor.getVoltage();
+        double compPower = nominalVoltage / currentVoltage;
+        double compedVoltage = p * compPower;
+        compedVoltage = Math.max(-1.0, Math.min(1.0, compPower));
+        left.setPower(p);
         right.setPower(-p);
     }
 
