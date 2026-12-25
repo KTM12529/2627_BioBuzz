@@ -43,6 +43,9 @@ public class FullTeleOp extends OpMode {
     // ---- Состояния обычного TeleOp ----
     private boolean shooterOn = false;
     private boolean intakeOn  = false;
+    //тест
+    private boolean shootingReady = false;
+
     private boolean prevRT;
 
     // ---- Состояния автономного оверрайда (X) ----
@@ -54,7 +57,12 @@ public class FullTeleOp extends OpMode {
         robot = new Robot(hardwareMap);
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         telemetry = FtcDashboard.getInstance().getTelemetry();
+        telemetry.addData("Flower", "OFF");
+        telemetry.addData("Flower Position", 0);
+        telemetry.update();
     }
+
+
 
     @Override
     public void start() {
@@ -65,7 +73,11 @@ public class FullTeleOp extends OpMode {
 
         // ================= X — АВТОНОМНЫЙ ОВЕРРАЙД =================
         if (gamepad1.x) {
-            runAutoShootOverride();
+            robot.movement.resetPinpoint();
+            return;   // весь остальной TeleOp игнорируется
+        }
+        if (gamepad1.a) {
+            robot.movement.goToPoint(0,0,0);
             return;   // весь остальной TeleOp игнорируется
         }
         if (autoOverride != null) {
@@ -78,7 +90,10 @@ public class FullTeleOp extends OpMode {
         }
 
         // ================= ДВИЖЕНИЕ =================
-        pinpoint.update();
+        //единый источник обновления:
+        robot.movement.updatePinpoint();
+        //убрано 12 12 10 58pinpoint.update();
+
         Pose2D pose = pinpoint.getPosition();
 
         double rawFwd = stick(-gamepad1.left_stick_y) * teleOpSpeed;
@@ -108,18 +123,26 @@ public class FullTeleOp extends OpMode {
                 robot.shooter.stop();
                 shooterOn = false;
             }
+            shootingReady = false;
         } else {
             if (lbHeld && !shooterOn) {
                 robot.shooter.start(RobotConfig.shooterPowerFast);
                 shooterOn = true;
+                shootingReady = false;
             } else if (!lbHeld && shooterOn) {
                 robot.shooter.stop();
                 shooterOn = false;
+                shootingReady = false;
             }
         }
 
         if (shooterOn) robot.shooter.update();
+
         boolean ready = shooterOn && robot.shooter.reachedSpeed();
+
+        if (ready) {
+            shootingReady = true;
+        }
 
         // ================= INTAKE (выход) =================
         if (ltHeld) {
@@ -134,7 +157,7 @@ public class FullTeleOp extends OpMode {
         if (ltHeld) {
             robot.sortingReverse();
             robot.unlock();
-        } else if (lbHeld && ready) {
+        } else if (lbHeld && shootingReady) {
             robot.sortingOn();
             robot.unlock();
         } else {
@@ -142,7 +165,19 @@ public class FullTeleOp extends OpMode {
             robot.lock();
         }
 
+        //servo flowers
+// ================= FLOWER SERVO =================
+        robot.toggleFlower(gamepad1.dpad_up);
+
+        telemetry.addData("Flower State",
+                robot.getFlowerState() ? "ON" : "OFF");
+
+        telemetry.addData("Flower Position",
+                "%.2f", robot.getFlowerPosition());
+
         // ================= ТЕЛЕМЕТРИЯ =================
+        telemetry.addData("PinPoint", robot.movement.getPose());
+
         telemetry.addData("Shooter", shooterOn ? "ON (LB held)"
                 : (ltHeld ? "OFF (LT override)" : "OFF"));
 

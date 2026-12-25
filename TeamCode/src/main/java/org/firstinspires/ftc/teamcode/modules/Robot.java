@@ -16,6 +16,8 @@ import org.firstinspires.ftc.teamcode.misc.RobotConfig;
  * </ul>
  */
 public class Robot {
+    private boolean flowerState = false;
+    private boolean lastSquare = false;
 
     // ==================== ПОДСИСТЕМЫ ====================
     public final Movement movement;
@@ -45,6 +47,8 @@ public class Robot {
         intakeMotor  = hardwareMap.get(DcMotorEx.class, "intake_motor");
         sortingMotor = hardwareMap.get(DcMotorEx.class, "sorting_motor");
 
+
+
         for (DcMotorEx m : new DcMotorEx[]{intakeMotor, sortingMotor}) {
             m.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
             m.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
@@ -56,6 +60,7 @@ public class Robot {
         lock();
         shooter.stop();
         sortingOff();
+        flowerOff();
     }
 
     // ====================== INTAKE ======================
@@ -82,9 +87,61 @@ public class Robot {
     // ====================== SORTING =====================
     // ====================== SORTING =====================
     public void sortingOn()      { setSortingPower( RobotConfig.sortingSpeed); }
+    public void sortingOnSlow()      { setSortingPower( RobotConfig.slowsortingSpeed); }
     public void sortingReverse() { setSortingPower(-RobotConfig.sortingSpeed); }
     public void sortingOff()     { setSortingPower(0); }
     public void setSortingPower(double power) { sortingMotor.setPower(power); }
+
+    // ====================== FLOWER ======================
+
+    /*public void flowerOn() {
+        flowerState = true;
+        flowerServo.setPosition(0.3);
+    }
+
+    public void flowerOff() {
+        flowerState = false;
+        flowerServo.setPosition(0);
+    }
+
+    public void toggleFlower(boolean buttonPressed) {
+        if (buttonPressed && !lastSquare) {
+            flowerState = !flowerState;
+            flowerServo.setPosition(flowerState ? 0.3 : 0);
+        }
+
+        lastSquare = buttonPressed;
+    } */
+    public void flowerOn() {
+        flowerState = true;
+        flowerServo.setPosition(0);
+    }
+
+    public void flowerOff() {
+        flowerState = false;
+        flowerServo.setPosition(0.2);
+    }
+
+    public void toggleFlower(boolean buttonPressed) {
+        if (buttonPressed && !lastSquare) {
+            flowerState = !flowerState;
+            flowerServo.setPosition(flowerState ? 0.2 : 0);
+        }
+
+        lastSquare = buttonPressed;
+    }
+
+    public boolean getFlowerState() {
+        return flowerState;
+    }
+
+    public double getFlowerPosition() {
+        return flowerServo.getPosition();
+    }
+
+
+
+
 
     // ==================== ОБЩЕЕ =========================
     public void stopAll() {
@@ -94,3 +151,4 @@ public class Robot {
         sortingOff();
     }
 }
+

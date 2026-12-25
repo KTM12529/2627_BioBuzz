@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -52,7 +52,7 @@ public class ShooterTest extends LinearOpMode {
                     robot.lock();
                 } else {
                     robot.intakeOn();
-                    robot.sortingOn();
+                    robot.sortingOnSlow();
                     robot.unlock();
                 }
 

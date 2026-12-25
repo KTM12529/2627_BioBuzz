@@ -7,7 +7,6 @@ import static org.firstinspires.ftc.teamcode.misc.Util.rotateVector;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -18,24 +17,49 @@ import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit
 @Config
 public final class Movement {
     private final DcMotorEx mLF, mLR, mRF, mRR;
-    private GoBildaPinpointDriver pinpoint;
+    public GoBildaPinpointDriver pinpoint;
 
-    // --- внутренний P/V/S по скорости (rotation: >0 = CW, как было) ---
-    public static double fwdP  = 0.5, fwdV  = 1, fwdS  = 0.04;
-    public static double sideP = 0.5, sideV = 1, sideS = 0.06;
-    public static double rotP  = 0.05, rotV = 1, rotS = 0.043;
+    // =====================================================================
+    // Velocity PID (внутри driveVel). Вход [-1..1] → м/с через MAX_*_VEL.
+    // P обязательно остаётся (используется в телеопе).
+    // I/D по умолчанию 0 — включаются в автономе при желании.
+    // =====================================================================
+    public static double fwdP  = 0.5,  fwdI  = 0.0, fwdD  = 0.0, fwdV  = 1.0, fwdS  = 0.04;
+    public static double sideP = 0.5,  sideI = 0.0, sideD = 0.0, sideV = 1.0, sideS = 0.06;
+    public static double rotP  = 0.05, rotI  = 0.0, rotD  = 0.0, rotV  = 1.0, rotS  = 0.043;
 
-    // масштабы: вход driveVel [-1..1] → м/с, м/с, рад/с
+    // Anti-windup интегратора скорости (в м/с и рад/с)
+    public static double maxIntFwd  = 0.5;
+    public static double maxIntSide = 0.5;
+    public static double maxIntRot  = 1.0;
+
+    // Состояние velocity PID
+    private double fwdErrInt = 0, fwdErrPrev = 0;
+    private double sideErrInt = 0, sideErrPrev = 0;
+    private double rotErrInt = 0, rotErrPrev = 0;
+
+    // Масштабы: [-1..1] → м/с, м/с, рад/с
     public static double MAX_FWD_VEL  = 1.4;
     public static double MAX_SIDE_VEL = 1.4;
     public static double MAX_ROT_VEL  = 6.0;
 
-    // --- внешний P по позиции (каскад над driveVel) ---
-    public static double posP   = 3.0;                 // м/с на метр ошибки
-    public static double yawP   = 4.0;                 // рад/с на радиан ошибки
-    public static double posTol = 0.02;                // м
-    public static double yawTol = Math.toRadians(2.0);
+    // =====================================================================
+    // Позиционный контур (в goToPoint): только P.
+    // Скорость отслеживается velocity-PID внутри driveVel.
+    // =====================================================================
+    public static double posP   = 3.0;
+    public static double yawP   = 4.0;
+    public static double posTol = 0.05;
+    public static double yawTol = Math.toRadians(3.5);
     public static boolean normalizeWheels = true;
+
+    // Автоматически обновлять Pinpoint в начале goToPoint / driveToYaw.
+    // Поставь false, если уже вызываешь updatePinpoint() в своём цикле.
+    public static boolean autoUpdatePinpoint = true;
+
+    // Deprecated — оставлено для совместимости с дашбордом. Не используется.
+    @Deprecated public static double kd = 0.0;
+    @Deprecated public static double kl = 100.0;
 
     public Movement(HardwareMap hardwareMap) {
         mLF = hardwareMap.get(DcMotorEx.class, "motor_lf");
@@ -59,27 +83,62 @@ public final class Movement {
         pinpoint.setEncoderDirections(
                 GoBildaPinpointDriver.EncoderDirection.REVERSED,
                 GoBildaPinpointDriver.EncoderDirection.FORWARD);
-//        pinpoint.resetPosAndIMU();
     }
+
     public Pose2D getPose() { requirePinpoint(); return pinpoint.getPosition(); }
 
+    public void resetPinpoint() { requirePinpoint(); pinpoint.resetPosAndIMU(); }
+    public void updatePinpoint() { requirePinpoint(); pinpoint.update(); }
+
+    /** Сброс интеграторов скорости. Полезно в начале автонома. */
+    public void resetVelocityPID() {
+        fwdErrInt = sideErrInt = rotErrInt = 0;
+        fwdErrPrev = sideErrPrev = rotErrPrev = 0;
+    }
+
     // =====================================================================
-    // Ручное управление: forward/right/rotation в [-1..1].
-    // rotation > 0 → робот по часовой.
+    // driveVel: velocity PID по ошибке скорости.
+    // Вход forward/right/rotation ∈ [-1..1], rotation > 0 = CW.
     // =====================================================================
     public void driveVel(double forward, double right, double rotation, boolean normalize) {
         requirePinpoint();
+
+        // Текущая скорость в локальной СК робота
         double[] loc = rotateVector(
                 pinpoint.getVelX(DistanceUnit.METER),
                 pinpoint.getVelY(DistanceUnit.METER),
                 -pinpoint.getHeading(AngleUnit.RADIANS));
         double curFwd  =  loc[0];
         double curSide = -loc[1];
-        double curRot  = -pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);
+        double curRot  = -pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS); // CW+
 
-        double corrF = fwdP  * (forward  * MAX_FWD_VEL  - curFwd)  + fwdV  * forward  + ff(forward,  fwdS);
-        double corrS = sideP * (right    * MAX_SIDE_VEL - curSide) + sideV * right    + ff(right,    sideS);
-        double corrR = rotP  * (rotation * MAX_ROT_VEL  - curRot)  + rotV  * rotation + ff(rotation, rotS);
+        // Желаемые скорости
+        double setFwd  = forward  * MAX_FWD_VEL;
+        double setSide = right    * MAX_SIDE_VEL;
+        double setRot  = rotation * MAX_ROT_VEL;
+
+        // Ошибки скорости
+        double errF = setFwd  - curFwd;
+        double errS = setSide - curSide;
+        double errR = setRot  - curRot;
+
+        // Интеграл с ограничением
+        fwdErrInt  = clamp(fwdErrInt  + errF, -maxIntFwd,  maxIntFwd);
+        sideErrInt = clamp(sideErrInt + errS, -maxIntSide, maxIntSide);
+        rotErrInt  = clamp(rotErrInt  + errR, maxIntRot,  -maxIntRot);
+
+        // Производная по ошибке скорости
+        double dF = errF - fwdErrPrev;
+        double dS = errS - sideErrPrev;
+        double dR = errR - rotErrPrev;
+        fwdErrPrev  = errF;
+        sideErrPrev = errS;
+        rotErrPrev  = errR;
+
+        // PID + FF
+        double corrF = fwdP  * errF + fwdI  * fwdErrInt  + fwdD  * dF + fwdV  * forward  + ff(forward,  fwdS);
+        double corrS = sideP * errS + sideI * sideErrInt + sideD * dS + sideV * right    + ff(right,    sideS);
+        double corrR = rotP  * errR + rotI  * rotErrInt  + rotD  * dR + rotV  * rotation + ff(rotation, rotS);
 
         driveRaw(corrF, corrS, corrR, normalize);
     }
@@ -88,51 +147,61 @@ public final class Movement {
         driveVel(forward, right, rotation, normalizeWheels);
     }
 
-    public void resetPinpoint() {
-        requirePinpoint();
-        pinpoint.resetPosAndIMU();
-    }
-
-    public void updatePinpoint() {
-        requirePinpoint();
-        pinpoint.update();
-    }
-
     // =====================================================================
-    // Каскад: ошибка позиции → желаемая скорость → driveVel.
-    // Цель: (x, y) в метрах, yaw в радианах, ПРОТИВ ЧАСОВОЙ (как у Pinpoint).
-    // true — когда в пределах posTol/yawTol.
+    // goToPoint: позиционный P → желаемая скорость → driveVel.
+    // Цель: (x, y) в метрах, yaw в радианах, CCW+.
     // =====================================================================
     public boolean goToPoint(double targetX, double targetY, double targetYawCCW) {
         requirePinpoint();
+        if (autoUpdatePinpoint) pinpoint.update();
+
         Pose2D pose = pinpoint.getPosition();
         double curX   = pose.getX(DistanceUnit.METER);
         double curY   = pose.getY(DistanceUnit.METER);
-        double curYaw = pose.getHeading(AngleUnit.RADIANS);   // CCW+
+        double curYaw = pose.getHeading(AngleUnit.RADIANS);
 
         double exW  = targetX - curX;
         double eyW  = targetY - curY;
         double eYaw = normalizeAngle(targetYawCCW - curYaw);  // >0 = нужно CCW
 
-        // мировая ошибка → локальный фрейм {forward, left}
+        // Мировая ошибка → локальный фрейм {forward, left}
         double[] loc = rotateVector(exW, eyW, -curYaw);
         double eFwd  =  loc[0];
         double eSide = -loc[1];   // driveVel ждёт "вправо"
 
-        // КЛЮЧЕВОЕ: driveVel.rotation > 0 = CW, а eYaw > 0 = CCW → инверсия.
+        // Позиционный P: ошибка (м) → желаемая скорость (м/с)
         double vFwd  =  posP * eFwd;
         double vSide =  posP * eSide;
+        // driveVel.rotation > 0 = CW, а eYaw > 0 = CCW → инверсия
         double vRot  = -yawP * eYaw;
 
         driveVel(
                 clamp(vFwd  / MAX_FWD_VEL,  -1, 1),
                 clamp(vSide / MAX_SIDE_VEL, -1, 1),
-                clamp(vRot  / MAX_ROT_VEL,  -1, 1), false);
+                clamp(vRot  / MAX_ROT_VEL,  -1, 1),
+                false);
 
-        // единая точка проверки "приехали" — без дублирования гипотенузы
         return atTarget(targetX, targetY, targetYawCCW);
     }
 
+    public boolean driveToYaw(double forward, double right, double targetYawCCW) {
+        requirePinpoint();
+        if (autoUpdatePinpoint) pinpoint.update();
+
+        Pose2D pose = pinpoint.getPosition();
+        double curYaw = pose.getHeading(AngleUnit.RADIANS);
+        double eYaw = normalizeAngle(targetYawCCW - curYaw);
+
+        double vRot = -yawP * eYaw;
+        driveVel(forward, right, clamp(vRot / MAX_ROT_VEL, -1, 1), true);
+
+        double dyaw = normalizeAngle(targetYawCCW - pinpoint.getPosition().getHeading(AngleUnit.RADIANS));
+        return Math.abs(dyaw) < yawTol;
+    }
+
+    public boolean driveToYaw(double targetYawCCW) {
+        return driveToYaw(0, 0, targetYawCCW);
+    }
 
     public double distanceTo(double x, double y) {
         requirePinpoint();
@@ -153,7 +222,7 @@ public final class Movement {
 
     // =====================================================================
     public void driveRaw(double forward, double right, double rotation, boolean normalize) {
-        rotation = -rotation;  // костыль
+        rotation = -rotation;  // конвенция: rotation > 0 = CW
         double lf = forward + right - rotation;
         double lr = forward - right - rotation;
         double rf = forward - right + rotation;
